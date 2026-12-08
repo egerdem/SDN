@@ -376,7 +376,7 @@ if __name__ == '__main__':
 # Experimental SDN Functions (moved from sdn_core.py)
 # ============================================================================
 
-def random_wall_mapping(walls):
+def random_wall_mapping(walls, rng=None):
     """
     ONLY USED if specular_source_injection_random flag is True.
     Experiment for: RANDOM source injection, not used by the main SW-SDN
@@ -389,13 +389,16 @@ def random_wall_mapping(walls):
     {'e': 'n', 'w': 'c', 's': 'e', 'f': 'w', 'n': 's', 'c': 'f'}
     """
     import random
-    
+    # rng: pass a random.Random(seed) for a reproducible mapping. When None the
+    # module-level RNG is used, i.e. exactly the previous (unseeded) behaviour.
+    _rng = rng if rng is not None else random
+
     if len(set(walls)) != len(walls):
         raise ValueError("Wall IDs must be unique")
-    
+
     while True:
         shuffled = walls[:]        # copy
-        random.shuffle(shuffled)   # in-place random permutation
+        _rng.shuffle(shuffled)     # in-place random permutation
         
         # keep the permutation only if nothing stayed in place
         if all(orig != new for orig, new in zip(walls, shuffled)):

@@ -7,16 +7,16 @@ from matplotlib.ticker import FormatStrFormatter
 
 # Import shared functions and variables from our new utility module
 from analysis.plotting_utils import (
-    load_data, 
-    get_display_name, 
-    get_linestyle, 
+    load_data,
+    get_display_name,
+    get_linestyle,
     get_color,
     PLOT_CONFIG,
     DISPLAY_NAME_MAP,
     plot_reflection_vertical_lines
 )
 
-def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str, 
+def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
                         excluded_methods: list = None, focus_on_early: bool = True,
                         name_map: dict = None, plot_config: dict = None,
                         reflection_times: dict = None):
@@ -32,13 +32,13 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
     Fs = data['Fs']
     duration = data['duration']
     method_configs = data['method_configs']
-    
+
     plt.style.use('seaborn-v0_8-paper')
     # Use the same figure size as paper_figures_ned.py for consistency
     fig, ax = plt.subplots(figsize=(7, 6))
-    
+
     print(f"Plotting EDCs for receiver position {receiver_index}...")
-    
+
 
     plotted_methods = []
     for method_key in name_map.keys():
@@ -47,7 +47,7 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
             config_info = method_configs.get(method_key, {}).get('info', 'N/A')
             display_name = get_display_name(method_key, method_configs, name_map)
 
-    
+
     # --- PLOTTING LOOPS ---
     for method in plotted_methods:
         edcs = data['edcs'][method]
@@ -55,7 +55,7 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
             edc = edcs[receiver_index]
             time_axis = np.arange(len(edc)) / Fs
             label = get_display_name(method, method_configs, name_map)
-            linestyle = get_linestyle(method)
+            linestyle = get_linestyle(method, name_map)
             color = get_color(method, name_map)
             ax.plot(time_axis, edc, label=label, linestyle=linestyle, color=color)
 
@@ -66,7 +66,7 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
     ax.set_xlabel("Time (s)", fontsize=10)
     ax.set_ylabel("Energy (dB)", fontsize=10)
     ax.tick_params(axis='both', which='major', labelsize=10)
-    
+
     # Use parameters from the plot_config dictionary
     inset_rect = plot_config.get('inset_rect')
     inset_xlim = plot_config.get('inset_xlim')
@@ -78,7 +78,7 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
         main_ylim = plot_config.get('main_ylim_focused')
         ax.set_xlim(main_xlim)
         ax.set_ylim(main_ylim)
-        
+
         # Inset shows the full duration, using the 'full' parameters from config
         axins_xlim = plot_config.get('main_xlim_full')
         axins_ylim = plot_config.get('main_ylim_full')
@@ -88,13 +88,13 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
         main_ylim_full = plot_config.get('main_ylim_full')
         ax.set_xlim(main_xlim_full)
         ax.set_ylim(main_ylim_full)
-        
+
         # Inset shows the zoomed-in part
         axins_xlim, axins_ylim = inset_xlim, inset_ylim
 
     ax.grid(True, linestyle='--', alpha=0.6,  linewidth=0.5)
     ax.xaxis.set_major_formatter(FormatStrFormatter('%.2f'))
-    
+
     # --- Inset Creation ---
     if inset_rect and inset_xlim and inset_ylim:
         axins = ax.inset_axes(inset_rect)
@@ -103,10 +103,10 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
             if receiver_index < len(edcs):
                 edc = edcs[receiver_index]
                 time_axis = np.arange(len(edc)) / Fs
-                linestyle = get_linestyle(method)
+                linestyle = get_linestyle(method, name_map)
                 color = get_color(method, name_map)
                 axins.plot(time_axis, edc, linestyle=linestyle, linewidth=1, color=color) #linewidth of inset
-                
+
         # Add reflection order lines to the inset plot
         # if reflection_times:
         #     plot_reflection_vertical_lines(axins, reflection_times)
@@ -114,7 +114,7 @@ def plot_edc_with_inset(data: dict, receiver_index: int, output_path: str,
         axins.set_xlim(axins_xlim)
         axins.set_ylim(axins_ylim)
         axins.grid(True, linestyle='--', alpha=0.6, linewidth=0.5) # linewidth of inset grid
-        
+
         # Restore tick formatting for the inset for better readability
         axins.tick_params(axis='x', labelsize=8)
         axins.tick_params(axis='y', labelsize=8)
@@ -149,7 +149,7 @@ if __name__ == "__main__":
     data_dir = "../results/paper_data"
     output_dir = "../results/paper_figures"
     os.makedirs(output_dir, exist_ok=True)
-    
+
     # Load the pre-calculated reflection times for all rooms
     reflection_times_path = os.path.join(data_dir, "reflection_times.npz")
     try:
@@ -165,7 +165,7 @@ if __name__ == "__main__":
         files_to_run = specific_files_to_process
 
     print(f"--- Starting figure generation for {len(files_to_run)} data file(s) ---")
-    
+
     for filename in files_to_run:
         print(f"\nProcessing file: {filename}")
         data_path = os.path.join(data_dir, filename)
@@ -179,25 +179,26 @@ if __name__ == "__main__":
         room_params = simulation_data['room_params']
         if isinstance(room_params, np.ndarray): # Handle case where it's stored as a numpy array
             room_params = room_params.item()
-            
+
         room_name = room_params.get('display_name', 'unknown_room')
         output_filename = f"fig_edc_inset_comparison_{room_name.lower().replace(' ', '_')}.png"
         output_path = os.path.join(output_dir, output_filename)
 
         print(f"Generating plot for room: '{room_name}'")
-        
+
         # --- PLOT CONFIGURATION ---
         # methods_to_exclude = ['HO-SDN-N2', 'HO-SDN-N3']
-        methods_to_exclude = []
+        methods_to_exclude = ['SDN-Test_2','SDN-Test2','SDN-Test4', 'SDN-Test6','HO-SDN-N2']
+        # methods_to_exclude = []
 
         # Get the specific plot settings for this room from our central config
         room_plot_config = PLOT_CONFIG.get(room_name, {}).get('edc', {})
-        
+
         # Get reflection times for the current room from the data loaded earlier
         reflection_times = all_reflection_times.get(room_name, {}).get('reflection_times')
 
         plot_edc_with_inset(
-            data=simulation_data, 
+            data=simulation_data,
             receiver_index=6,
             output_path=output_path,
             excluded_methods=methods_to_exclude,
@@ -208,4 +209,4 @@ if __name__ == "__main__":
         )
 
     print("\n--- All figures generated. ---")
-    plt.show() 
+    plt.show()

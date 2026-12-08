@@ -92,7 +92,7 @@ if __name__ == "__main__":
             if method in plot_data:
                 ned_profile = plot_data[method]
                 display_name = get_display_name(method, method_configs, display_name_and_order)
-                linestyle = get_linestyle(method)
+                linestyle = get_linestyle(method, display_name_and_order)
                 time_axis = np.arange(len(ned_profile)) / Fs
                 ax.plot(time_axis, ned_profile, label=display_name, linestyle=linestyle, linewidth=1.5) # main
 
@@ -116,7 +116,7 @@ if __name__ == "__main__":
             for method in display_name_and_order.keys():
                 if method in plot_data:
                     ned_profile = plot_data[method]
-                    linestyle = get_linestyle(method)
+                    linestyle = get_linestyle(method, display_name_and_order)
                     time_axis = np.arange(len(ned_profile)) / Fs
                     axins.plot(time_axis, ned_profile, linestyle=linestyle, linewidth=1.5) # inset
             

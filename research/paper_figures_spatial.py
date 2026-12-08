@@ -91,21 +91,31 @@ def plot_single_error_map(ax, data, vmin, vmax, interpolated, error_metric, room
     
     # Use ax.text for precise title placement inside the figure.
     # Coordinates are in 'axes fraction' (0,0 is bottom-left, 1,1 is top-right).
-    # ax.text(0.5, 0.92, f'{test_display_name}',
+    # ax.text(0.5, 0.78, f'{test_display_name}',
     #         transform=ax.transAxes,
     #         ha='center', va='top',  # Horizontal alignment: center, Vertical alignment: top
-    #         fontsize=14, # text of title
+    #         fontsize=14, # text of tit
     #         bbox=dict(facecolor='white', alpha=0.8, edgecolor='none', boxstyle='round,pad=0.2'))
 
     # Add mean error text to the plot, with configurable location.
-    ax.text(0.98, 0.17, f'Mean Err: {mean_error:.2f}',
+    ax.text(0.98, 0.16, f'Mean Err: {mean_error:.2f}',
             transform=ax.transAxes,
             ha='right', va='bottom',
             fontsize=14, # text of mean error
             bbox=dict(facecolor='white', alpha=0.8, edgecolor='none', boxstyle='round,pad=0.2'))
 
-    ax.set_xlabel('Room Width (m)', fontsize=12)
-    ax.set_ylabel('Room Depth (m)', fontsize=12)
+    # original
+    # ax.text(0.98, 0.17, f'{test_display_name}\n Mean Err: {mean_error:.2f}',
+    # ax.text(0.98, 0.17, f'Mean Err: {mean_error:.2f}',
+    #         transform=ax.transAxes,
+    #         ha='right', va='bottom',
+    #         fontsize=14, # text of mean error
+    #         bbox=dict(facecolor='white', alpha=0.8, edgecolor='none', boxstyle='round,pad=0.2'))
+
+    # ax.set_xlabel('Room Width (m)', fontsize=12)
+    # ax.set_ylabel('Room Depth (m)', fontsize=12)
+    ax.set_xlabel('x (m)', fontsize=12)
+    ax.set_ylabel('y (m)', fontsize=12)
     
     # Use bbox_to_anchor for precise legend placement to avoid overflow.
     # (x, y) coordinates are in 'axes fraction'.
@@ -428,9 +438,9 @@ if __name__ == "__main__":
         # "journal_FULLGRID_upper_right_source.npz",
         # "journal_FULLGRID_lower_left_source.npz",
 
-        "aes_FULLGRID_center_source.npz",
-        "aes_FULLGRID_top_middle_source.npz",
-        "aes_FULLGRID_lower_left_source.npz",
+        # "aes_FULLGRID_center_source.npz",
+        # "aes_FULLGRID_top_middle_source.npz",
+        # "aes_FULLGRID_lower_left_source.npz",
         "aes_FULLGRID_upper_right_source.npz",
 
         # "cube6_FULLGRID_center_source.npz",
@@ -469,9 +479,12 @@ if __name__ == "__main__":
     #                    'SDN-Test6', 'SDN-Test7', 'HO-SDN-N2', 'HO-SDN-N3']
     # METHODS_TO_PLOT = ['SDN-Test-3', 'SDN-Test-2', 'SDN-Test1', 'SDN-Test2', 'SDN-Test3', 'SDN-Test4','SDN-Test5',
     #                    'SDN-Test6', 'SDN-Test7', 'HO-SDN-N2', 'HO-SDN-N3']
-    METHODS_TO_PLOT = ['SDN-Test1']
+    # METHODS_TO_PLOT = ['SDN-Test4']
+    # METHODS_TO_PLOT = ['SDN-Test1']
+    # METHODS_TO_PLOT = ['SDN-Test2']
     # METHODS_TO_PLOT = ["SDN-c_center", "SDN-c_lower_left", 'SDN-Test2.998', "SDN-c_upper_right"]
     # METHODS_TO_PLOT = ['SDN-Test2.998']
+    METHODS_TO_PLOT = ['SDN-Test4.78']
     # METHODS_TO_PLOT = ['SDN-fast4_71'] #not fast actually, fyi. name wrong.
     # METHODS_TO_PLOT = ['SDN-c221_m233_standard']
 
@@ -480,7 +493,7 @@ if __name__ == "__main__":
     ERROR_DURATION_MS = 50  # Analyze the first 50ms of the EDC
 
     # --- CONTROL FLAGS ---
-    SAVE_FIGURES = True  # Set to True to save the generated figures to disk
+    SAVE_FIGURES = False  # Set to True to save the generated figures to disk
     SHOW_PLOTS = True    # Set to True to display interactive plot windows
     SAVE_SUMMARY_TEXT = False # Set to False to disable saving the summary .txt file
     SHOW_INTERACTIVE_PLOT = False  # Set to True to show unified interactive RIR plot for first receiver
@@ -612,7 +625,7 @@ if __name__ == "__main__":
         all_smoothed_full_by_source[base_name] = smoothed_full_errors
 
         # e.g., "fig_spatial_edc_err_aes_center_source_ref_RIMPY-neg.png"
-        output_filename = f"fig_spatial_edc_err_{base_name}_ref_{REFERENCE_METHOD}.png"
+        output_filename = f"fig_spatial_edc_err_{base_name}_ref_{REFERENCE_METHOD}_c1orj.png"
         output_path = os.path.join(output_dir, output_filename)
 
         print(f"--- Generating spatial error plots for: {filename} ---")

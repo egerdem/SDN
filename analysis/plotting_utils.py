@@ -14,7 +14,7 @@ ROOM_WASPAA = { 'display_name': 'WASPAA Room' }
 PLOT_CONFIG = {
     'AES Room': {
         'edc': {
-            'main_xlim_focused': (0.005, 0.07),
+            'main_xlim_focused': (0.005, 0.06),
             'main_ylim_focused': (-8, 0.2),
             'main_xlim_full': (0, 1.),
             'main_ylim_full': (-62, 5),
@@ -24,7 +24,7 @@ PLOT_CONFIG = {
         },
         'ned': {
             'main_xlim': (0, 0.15),
-            'main_ylim': (0, 1.3),
+            'main_ylim': (0, 1.2),
             'inset_rect': [0.07, 0.5, 0.2, 0.45],  # x, y, width, height
             'inset_xlim': (0.025, 0.052),
             'inset_ylim': (0.0, 0.6)
@@ -68,6 +68,20 @@ PLOT_CONFIG = {
     },
 }
 
+# --- Source-Weight Colour Mapping ---
+# Colours used for each source weight c, matching the EDC/NED figures.
+# These are the default matplotlib cycle colours in the order those figures
+# plot their curves (ISM is pinned to black/dashed in DISPLAY_NAME_MAP below).
+# c=-1 does not appear in the EDC figure; it takes the next unused cycle colour.
+C_COLORS = {
+     1: 'tab:blue',
+    -3: 'tab:orange',
+     3: 'tab:green',
+     5: 'tab:red',
+     7: 'tab:purple',
+    -1: 'tab:brown',
+}
+
 # --- Display Name Mapping ---
 # Central source for publication-ready names for different simulation methods.
 DISPLAY_NAME_MAP = {
@@ -105,10 +119,10 @@ DISPLAY_NAME_MAP = {
     'SDN-Test5r': 'SW-SDN-R (c=5)',
     'SDN-Test6r': 'SW-SDN-R (c=6)',
     'SDN-Test7r': 'SW-SDN-R (c=7)',
-    'HO-SDN-N2' : {'name': 'HO-SDN (N=2)'},
-    'HO-SDN-N3' : {'name': 'HO-SDN (N=3)'},
-    'HO-SDN N=2': {'name': 'HO-SDN (N=2)'},  # label format from rir_calculators
-    'HO-SDN N=3': {'name': 'HO-SDN (N=3)'},
+    'HO-SDN-N2' : {'name': 'HO-SDN (K=2)'},
+    'HO-SDN-N3' : {'name': 'HO-SDN (K=3)'},
+    'HO-SDN N=2': {'name': 'HO-SDN (K=2)'},  # label format from rir_calculators
+    'HO-SDN N=3': {'name': 'HO-SDN (K=3)'},
     }
 
 def get_display_name(method_key: str, method_configs: dict, name_map: dict) -> str:
@@ -188,10 +202,13 @@ def load_data(data_path: str) -> dict:
 
         #elif key.startswith('edcs_'):
         #method = key.replace('edcs_', '')
-        elif key.startswith('edcs_') and key != 'edcs':  # Skip the 'edcs' dict itself
-            method = key.replace('edcs_', '').replace('_', '-')  # Convert underscores to hyphens
-            if method not in results['edcs']:  # Don't override if already loaded from 'edcs' dict
+        elif key.startswith('edcs_') and key != 'edcs':
+            method = key[len('edcs_'):]  # keep the key verbatim
+            if method not in results['edcs']:
                 results['edcs'][method] = data[key]
+            alias = method.replace('_', '-')  # legacy hyphenated alias
+            if alias != method and alias not in results['edcs']:
+                results['edcs'][alias] = data[key]
         elif key.startswith('neds_'):
             method = key.replace('neds_', '')
             results['neds'][method] = data[key]

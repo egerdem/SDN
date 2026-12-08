@@ -1,6 +1,7 @@
 from __future__ import annotations
 from collections import deque
 import numpy as np
+import random
 from typing import Dict, List, Optional
 from geometry import Room, get_best_node2node_targets, get_best_reflection_targets, build_specular_matrices_from_angles, get_image_sources, Point
 import matplotlib.pyplot as plt
@@ -33,6 +34,7 @@ class DelayNetwork:
                  specular_increase_coef: float = 0.0,
                  specular_source_injection: bool = False,
                  specular_source_injection_random: bool = False,
+                 random_injection_seed: int = None,
                  specular_node_pressure: bool = False,
                  ignore_wall_absorption: bool = False,
                  ignore_src_node_atten: bool = False,
@@ -88,6 +90,7 @@ class DelayNetwork:
         self.specular_scattering = specular_scattering
         self.specular_source_injection = specular_source_injection
         self.specular_source_injection_random = specular_source_injection_random
+        self.random_injection_seed = random_injection_seed
         self.specular_node_pressure = specular_node_pressure
         self.ignore_wall_absorption = ignore_wall_absorption
         self.ignore_src_node_atten = ignore_src_node_atten
@@ -118,7 +121,12 @@ class DelayNetwork:
         self.non_dominant_collection_index = 1  # Track which index to use for non-dominant nodes
 
         if self.specular_source_injection_random:
-            self.random_target_map = ssm.random_wall_mapping(list(self.room.walls.keys()))
+            # With a seed the derangement is reproducible, so every DelayNetwork built for
+            # the same room/seed shares one mapping. That is required by the fast
+            # (superposition) method, whose basis RIRs must use identical dominant targets.
+            # seed=None keeps the previous unseeded behaviour.
+            _rng = random.Random(self.random_injection_seed) if self.random_injection_seed is not None else None
+            self.random_target_map = ssm.random_wall_mapping(list(self.room.walls.keys()), rng=_rng)
             print("Random wall mapping created:")
             print(self.random_target_map)
 

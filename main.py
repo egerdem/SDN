@@ -15,8 +15,101 @@ from rir_calculators import calculate_pra_rir, calculate_rimpy_rir, calculate_sd
 from rir_calculators import calculate_ho_sdn_rir, rir_normalisation
 
 import experiment_configs as exp_config
+import argparse
+import sys
 import matplotlib
-matplotlib.use('Qt5Agg')
+
+# =============================================================================
+# PAPER FIGURE PRESETS
+# -----------------------------------------------------------------------------
+# Each preset is a set of overrides applied to the flags defined below, after
+# they are read from this file. Running main.py with no arguments changes
+# nothing, so interactive use from an IDE behaves exactly as before.
+#
+#   python main.py --list-figures
+#   python main.py --figure icassp-edc-ned --save --no-show
+#
+# To add a figure, add an entry here naming only the flags it needs to change.
+# =============================================================================
+FIGURE_PRESETS = {
+    'icassp-edc-ned': dict(
+        room='aes',
+        # axis limits: None anywhere falls back to PLOT_CONFIG
+        EDC_XLIM=(0.005, 0.06), NED_XLIM=(0, 0.15),
+        PICKLE_LOAD_RIRS=True,
+        file_name="main_sdn_allsws",
+        PAPER_EXCLUDED=['SDN-Test2', 'SDN-Test4', 'SDN-Test6', 'SDN-Test_2'],
+        PLOT_EDC=True, PLOT_NED=True, UNIFIED_PLOTS=False,
+    ),
+    'taslp-edc-ned': dict(
+        room='aes',
+        EDC_XLIM=(0.005, 0.07), NED_XLIM=(0, 0.15),
+        PICKLE_LOAD_RIRS=True,
+        file_name="main_sdn_allsws",
+        only_methods=['SDN-Test_2', 'SDN-Test1', 'SDN-Test2', 'SDN-Test3', 'SDN-Test4','SDN-Test7', 'SDN-c_center', 'SDN-fast2'],
+        # PAPER_EXCLUDED=['SDN-Test_3', 'SDN-Test5','SDN-Test6', 'HO-SDN N=2','HO-SDN N=3'],
+        PLOT_EDC=True, PLOT_NED=True, UNIFIED_PLOTS=False,
+    ),
+
+    'taslp-edc-only': dict(
+        room='aes',
+    EDC_XLIM=(0.005, 0.08),
+        PICKLE_LOAD_RIRS=True,
+        file_name="main_sdn_allsws",
+        PAPER_EXCLUDED=['SDN-Test_3','SDN-Test_2', 'SDN-Test2', 'SDN-Test3', 'SDN-Test4', 'SDN-Test5','SDN-Test6','SDN-Test7'],
+        PLOT_EDC=True, PLOT_NED=False, UNIFIED_PLOTS=False,
+        interactive_rirs=True,
+    ),
+
+    # Lossless RIR figure (rir_noabs_v1.pdf). Short duration: only the direct
+    # sound and the first two reflection orders are shown.
+    'rir-noabs': dict(
+        room='aes',
+        duration=0.2,
+        PICKLE_LOAD_RIRS=False,
+        # Only the lossless SDN run; every other method is disabled.
+        only_methods=['SDN-Original (c=1), no loss'],
+        PLOT_EDC=False, PLOT_NED=False, UNIFIED_PLOTS=False,
+        interactive_rirs=True,
+    ),
+
+    'interactive': dict(
+        UNIFIED_PLOTS=True, PLOT_EDC=False, PLOT_NED=False,
+    ),
+}
+
+_ROOMS = {'aes': exp_config.room_aes,
+          'journal': exp_config.room_journal,
+          'waspaa': exp_config.room_waspaa}
+_DURATIONS = {'AES Room': 1, 'Journal Room': 1.2, 'WASPAA Room': 1.8, 'Cube6 Room': 1}
+
+_p = argparse.ArgumentParser(description="SDN paper figure generation.")
+_p.add_argument('--figure', choices=sorted(FIGURE_PRESETS),
+                help="apply a named paper-figure preset")
+_p.add_argument('--list-figures', action='store_true',
+                help="list available presets and exit")
+_p.add_argument('--room', choices=sorted(_ROOMS), help="override the room")
+_p.add_argument('--save', dest='save', action='store_true', default=None,
+                help="save EDC/NED figures as PDF")
+_p.add_argument('--no-save', dest='save', action='store_false',
+                help="do not save figures")
+_p.add_argument('--no-show', action='store_true',
+                help="headless: use the Agg backend and skip interactive windows")
+# parse_known_args so stray IDE/pytest arguments never break the script
+_args, _ = _p.parse_known_args()
+
+if _args.list_figures:
+    print("Available figure presets:\n")
+    for _name, _cfg in sorted(FIGURE_PRESETS.items()):
+        print(f"  {_name}")
+        for _k, _v in _cfg.items():
+            print(f"      {_k} = {_v!r}")
+    print("\nUsage: python main.py --figure <name> [--save] [--no-show] [--room aes]")
+    sys.exit(0)
+
+matplotlib.use('Agg' if _args.no_show else 'Qt5Agg')
+matplotlib.rcParams['pdf.fonttype'] = 42
+matplotlib.rcParams['ps.fonttype']  = 42
 
 # --- Method Configurations ---
 # Import from experiment_configs
@@ -30,7 +123,7 @@ RUN_SDN_Test1b = False
 RUN_SDN_Test1c = False
 PLOT_TREBLE = False
 
-PICKLE_LOAD_RIRS = True  # Load RIRs from pickle file
+PICKLE_LOAD_RIRS = False  # Load RIRs from pickle file
 # file_name = "rirs_c_cSN_cSPMAT_rimneg_ho3ho2.pkl"
 # file_name = "rirs_c_cSN_cSPMAT_rimneg_ho3ho2.pkl"
 # file_name = "rirs_c_cSN.pkl"
@@ -43,21 +136,93 @@ PLOT_ISM_PATHS = False  # Visualize example ISM paths
 ISM_SDN_PATH_DIFF_TABLE = False  # Run path analysis (ISM vs SDN comparison, invalid paths, visualization)
 PLOT_REFLECTION_LINES = True  # Plot vertical lines at reflection arrival times
 SAVE_audio = False
-SAVE_FIGURES = True   # Save EDC and NED figures as PDF
+SAVE_FIGURES = False   # Save EDC and NED figures as PDF
+
+# Curves omitted from the paper EDC/NED figures, given as DISPLAY_NAME_MAP keys.
+# Set to [] to plot every method present in `rirs`.
+# Kept set: ISM, c=1, c=3, c=4, c=5, c=7, c=-3, HO-SDN (N=3) -- c=3/4/5/7 give the
+# monotone family, c=-3 the complementary pair for the EDC/NED contrast.
+# PAPER_EXCLUDED = ['SDN-Test2', 'SDN-Test6', 'SDN-Test_2', 'HO-SDN N=2'] # for TASLP Figure
+PAPER_EXCLUDED = ['SDN-Test2','SDN-Test4','SDN-Test6','SDN-Test_2'] # for ICASSP figure, with PICKLE_LOAD_RIRS=True, file_name = "main_sdn_allsws"
+
+
+# Add one SW-SDN curve at the coefficient the geometric predictor gives for the
+# active source position (c_univ = max(slope*H_src + intercept, 1)); costs a single
+# SDN run, so it works with PICKLE_LOAD_RIRS = True. To avoid a curve that merely
+# overlaps c=5, consider adding 'SDN-Test5' to PAPER_EXCLUDED when this is on.
+ADD_PREDICTED_C = True
+PREDICTOR_SLOPE, PREDICTOR_INTERCEPT = 16.01, -2.72   # alpha_t = 0.2 fit (paper Eq.)
 
 """ Analysis flags """
 PLOT_EDC = True
-PLOT_NED = True   # Plot Normalized Echo Density
-NED_SHOW_INSET = True  # Show zoomed inset panel on NED plot
+PLOT_NED = False   # Plot Normalized Echo Density
+
+# Axis limits for the paper EDC/NED figures. None -> use PLOT_CONFIG defaults
+# from analysis/plotting_utils.py. Presets may override these.
+EDC_XLIM = None          # e.g. (0.005, 0.06)
+EDC_YLIM = None          # e.g. (-8, 0.2)
+EDC_INSET_XLIM = None
+EDC_INSET_YLIM = None
+NED_XLIM = None          # e.g. (0, 0.15)
+NED_YLIM = None          # e.g. (0, 1.2)
+NED_INSET_XLIM = None
+NED_INSET_YLIM = None
+NED_SHOW_INSET = False  # Show zoomed inset panel on NED plot
 PLOT_lsd = False  # Plot LSD
 PLOT_FREQ = False  # Frequency response plot
-UNIFIED_PLOTS = False  # Flag to switch between unified and separated plots
+UNIFIED_PLOTS = True  # Flag to switch between unified and separated plots
 normalize_to_first_impulse = True  # Set this to True if you want to normalize to first impulse
 
 Print_RIR_comparison_metrics = False
-interactive_rirs = False  # Set to True to enable interactive RIR comparison
+interactive_rirs = True  # Set to True to enable interactive RIR comparison
 pulse_analysis = "upto_4"
 plot_smoothed_rirs = False
+
+# =============================================================================
+# APPLY CLI OVERRIDES
+# The preset is applied first, then any explicit flag, so
+#   --figure icassp-edc-ned --no-save
+# runs the preset but skips saving. With no arguments nothing below changes.
+# =============================================================================
+_selected_room = None
+_selected_duration = None
+_only_methods = None
+if _args.figure:
+    for _key, _value in FIGURE_PRESETS[_args.figure].items():
+        if _key == 'room':
+            _selected_room = _value
+        elif _key == 'duration':
+            _selected_duration = _value
+        elif _key == 'only_methods':
+            _only_methods = list(_value)
+        elif _key not in globals():
+            raise KeyError(f"preset '{_args.figure}' sets unknown flag '{_key}'")
+        else:
+            globals()[_key] = _value
+    SAVE_FIGURES = True          # presets exist to produce files
+    print(f"[preset] {_args.figure}")
+
+if _only_methods is not None:
+    # The method dicts are built at import time with 'enabled' already baked in,
+    # so the CLI flips them here rather than setting the module-level flags.
+    _all = {}
+    for _d in (ism_methods, sdn_tests, ho_sdn_tests):
+        for _name, _cfg in _d.items():
+            _cfg['enabled'] = False
+            _all[_name] = _cfg
+    for _name in _only_methods:
+        if _name not in _all:
+            raise KeyError(f"unknown method '{_name}'. Available: {sorted(_all)}")
+        _all[_name]['enabled'] = True
+    print(f"[preset] methods enabled: {_only_methods}")
+
+if _args.room:
+    _selected_room = _args.room
+if _args.save is not None:
+    SAVE_FIGURES = _args.save
+if _selected_room:
+    exp_config.active_room = _ROOMS[_selected_room]
+    exp_config.duration = _DURATIONS[exp_config.active_room['display_name']]
 
 # --- Room Setup ---
 # Use active room from experiment_configs
@@ -66,6 +231,11 @@ room_parameters = exp_config.active_room
 # Parameters
 duration = exp_config.duration  # room-specific duration from experiment_configs
 duration_in_ms = 1000 * duration  # Convert to milliseconds
+
+duration= 1
+if _selected_duration is not None:
+    duration = _selected_duration
+    duration_in_ms = 1000 * duration
 
 Fs = 44100
 num_samples = int(Fs * duration)
@@ -280,6 +450,60 @@ if __name__ == '__main__':
         with open(file_name, 'rb') as f:
             rirs = pickle.load(f)
 
+        # The pickle holds RIRs for whatever room/pair was active when it was written.
+        # Plotting them under a different active_room would silently produce a figure
+        # whose curves, room label and reflection lines disagree, so verify that the
+        # direct-path arrival matches the current source-microphone distance.
+        _src = np.array([room_parameters['source x'], room_parameters['source y'],
+                         room_parameters['source z']], dtype=float)
+        _mic = np.array([room_parameters['mic x'], room_parameters['mic y'],
+                         room_parameters['mic z']], dtype=float)
+        _expected = int(np.linalg.norm(_src - _mic) / 343.0 * Fs)
+        # Probe an SDN RIR: ISM references jitter their image positions.
+        _probe = next((k for k in rirs if 'SDN-Test' in k), None)
+        if _probe is None:
+            print(f"WARNING: pickle '{file_name}' has no SDN-Test RIR to probe; "
+                  f"cannot verify it matches '{room_parameters['display_name']}'.")
+        else:
+            _nz = np.nonzero(np.abs(np.asarray(rirs[_probe])) > 1e-9)[0]
+            _actual = int(_nz[0]) if len(_nz) else -1
+            if abs(_actual - _expected) > 5:
+                raise RuntimeError(
+                    f"Pickle '{file_name}' does not match the active room "
+                    f"'{room_parameters['display_name']}'.\n"
+                    f"  direct path in '{_probe}': sample {_actual}\n"
+                    f"  expected for src{tuple(_src)} -> mic{tuple(_mic)}: sample {_expected}\n"
+                    f"Set PICKLE_LOAD_RIRS = False to recompute for this room, or "
+                    f"point file_name at the pickle belonging to it.")
+            print(f"Pickle guard OK: direct path at sample {_actual} "
+                  f"(expected {_expected}) for '{room_parameters['display_name']}'.")
+
+    # Add the curve for the injection coefficient the geometric predictor returns
+    # for this source position, so the figure shows where the proposed rule falls
+    # within the swept family. One SDN run; the ISM reference is reused untouched.
+    if ADD_PREDICTED_C:
+        _L = np.array([room_parameters['width'], room_parameters['depth'],
+                       room_parameters['height']], dtype=float)
+        _s = np.array([room_parameters['source x'], room_parameters['source y'],
+                       room_parameters['source z']], dtype=float)
+        _d = np.concatenate([_s, _L - _s])  # perpendicular distances to the six walls
+        _h_src = (6.0 / np.sum(1.0 / _d)) / np.prod(_L) ** (1.0 / 3.0)
+        _c_pred = max(PREDICTOR_SLOPE * _h_src + PREDICTOR_INTERCEPT, 1.0)
+        print(f"Predictor: H_src = {_h_src:.4f} -> c = {_c_pred:.2f}")
+
+        _cfg = {'enabled': True, 'info': f'c{_c_pred:.2f}', 'label': 'SDN-Pred',
+                'flags': {'specular_source_injection': True,
+                          'source_weighting': round(_c_pred, 4)}}
+        _, _rir_pred, _, _ = calculate_sdn_rir(room_parameters, 'SDN-Pred', room,
+                                               duration, Fs, _cfg)
+        rirs[f'SDN-Pred: c{_c_pred:.2f}'] = rir_normalisation(
+            _rir_pred, room, Fs, normalize_to_first_impulse)['single_rir']
+
+        # The legend text is taken from DISPLAY_NAME_MAP, so register the curve
+        # there with its computed value (appending puts it last in the legend).
+        from analysis.plotting_utils import DISPLAY_NAME_MAP as _DNM
+        _DNM['SDN-Pred'] = {'name': f'SW-SDN (predicted c={_c_pred:.2f})'}
+
     # Calculate reflection arrival times if needed
     reflection_times = None
     if PLOT_REFLECTION_LINES:
@@ -337,7 +561,8 @@ if __name__ == '__main__':
             # from analysis import plot_room as pp
 
             # importlib.reload(pp)
-            pp.create_interactive_rir_plot(rirs, Fs, put_rect=True)
+            # reversed_rirs: last-configured curve is drawn first (bottom layer)
+            pp.create_interactive_rir_plot(reversed_rirs, Fs, put_rect=True)
             plt.show(block=False)
 
     # Calculate RT60 values for all RIRs
@@ -362,6 +587,10 @@ if __name__ == '__main__':
         if not UNIFIED_PLOTS:
             _edc_path = os.path.join(_fig_dir, f'edc_{_room_tag}.pdf') if SAVE_FIGURES else None
             pp.plot_edc_publication(rirs, Fs, room_name=room_parameters['display_name'],
+                                    xlim=EDC_XLIM, ylim=EDC_YLIM,
+                                    inset_xlim_override=EDC_INSET_XLIM,
+                                    inset_ylim_override=EDC_INSET_YLIM,
+                                    excluded_labels=PAPER_EXCLUDED,
                                     reflection_times=reflection_times,
                                     output_path=_edc_path)
 
@@ -369,6 +598,10 @@ if __name__ == '__main__':
         _ned_path = os.path.join(_fig_dir, f'ned_{_room_tag}.pdf') if SAVE_FIGURES else None
         pp.plot_ned_publication(rirs, Fs, room_name=room_parameters['display_name'],
                                 show_inset=NED_SHOW_INSET,
+                                xlim=NED_XLIM, ylim=NED_YLIM,
+                                inset_xlim_override=NED_INSET_XLIM,
+                                inset_ylim_override=NED_INSET_YLIM,
+                                excluded_labels=PAPER_EXCLUDED,
                                 reflection_times=reflection_times,
                                 output_path=_ned_path)
 
@@ -488,6 +721,8 @@ import pickle
 try:
     with open(file_name, 'rb') as f:
         existing_rirs = pickle.load(f)
+
+    print("filename: ", file_name)
     # If the file exists, write a message
     print("File already exists. Not overwriting. Please delete the file to save new data.")
 #

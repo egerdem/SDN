@@ -145,7 +145,8 @@ def validate_predictor(
     use_cached_rirs: bool = True,
     regenerate_rirs: bool = False,
     rimpy_seed: Optional[int] = None,
-    verbose: bool = True
+    verbose: bool = True,
+    progress: bool = False,
 ) -> Dict:
     """
     Validate C predictor on Monte Carlo dataset.
@@ -221,7 +222,12 @@ def validate_predictor(
     
     for i, mc_run in enumerate(mc_results):
         run_id = mc_run.get('run_id', mc_run.get('run_key', i))
-        
+
+        if progress:
+            # stderr survives contextlib.redirect_stdout used by build_absorption_table
+            print(f"    [{mc_experiment_id} | pred={experiment}] run {i+1}/{len(mc_results)}",
+                  file=sys.stderr, flush=True)
+
         # Safety check: skip runs missing critical data
         if 'optimal_c' not in mc_run or 'min_rmse' not in mc_run:
             print(f"⚠️  Skipping run {run_id}: missing optimal_c or min_rmse")
@@ -229,7 +235,7 @@ def validate_predictor(
         
         # Extract geometry
         src_pos = tuple(mc_run['src_pos'])
-        mic_pos = tuple(mc_run['mic_pos'])
+        mic_pos = tuple(mc_run['mic_pos'] if 'mic_pos' in mc_run else mc_run['rx_pos'])
         room_dims = tuple(mc_run['room_dims'])
         w, d, h = room_dims
         
@@ -695,7 +701,7 @@ def run_validation_example():
     experiment = '7src_3Ddiagonal'   # Which C predictor model: '8src_diagonal', '13src_grid', '7src_3Ddiagonal' etc.
     model_type = 'linear'          # Model type: 'linear', 'polynomial', 'power'
     mc_experiment_id = '10x60_seed42_0cornerplacement_big'   # MC experiment folder: 'default', 'mc_generic', 'seed_42', etc.
-    mc_experiment_id = "mcfix_a0.2"   # MC experiment folder: 'default', 'mc_generic', 'seed_42', etc.
+    mc_experiment_id = "7src_3d_diag"   # MC experiment folder: 'mcfix_a0.2', 'default', 'mc_generic', 'seed_42', etc.
     max_runs = None                # None = all runs, or set to 10 for quick test
     
     print(f"C Predictor Model: {experiment} ({model_type})")
@@ -764,53 +770,81 @@ def run_validation_example():
     return validation_data
 
 
-def build_absorption_table(main_predictor: str = "mcfix_a0.4",
-                           datasets=("mcfix_a0.1", "mcfix_a0.2", "mcfix_a0.3", "mcfix_a0.4", "mcfix_a0.5", "mcfix_a0.6"),
+def build_absorption_table(main_predictors=("mcfix_a0.05", "mcfix_a0.1", "mcfix_a0.2", "mcfix_a0.3", "mcfix_a0.4","mcfix_a0.5", "mcfix_a0.6"),
+                           datasets=("mcfix_a0.05", "mcfix_a0.1", "mcfix_a0.2", "mcfix_a0.3", "mcfix_a0.4","mcfix_a0.5", "mcfix_a0.6"),
                            model_type: str = "linear",
                            save: bool = True) -> List[Dict]:
     """
-    3-way RMSE table across absorption datasets (reuses validate_predictor):
-      Col1 = single `main_predictor` (e.g. alpha=0.2) applied to each dataset
-      Col2 = each dataset's own alpha-specific predictor
-      Col3 = baseline c=1
-      optimal = per-pair optimum (tightest ceiling, free from min_rmse)
+    RMSE table across absorption datasets (reuses validate_predictor). Columns:
+      c=1 (original SDN)  |  one column per fixed predictor in `main_predictors`
+      |  α-specific (each dataset's own predictor)  |  optimum c (per-pair floor)
+    `main_predictors` accepts a single name or a list of names.
     """
     import io
     import contextlib
+    import time
+    if isinstance(main_predictors, str):
+        main_predictors = (main_predictors,)
+    alpha_of = lambda name: name.split("_a")[-1]
+
     rows = []
-    for ds in datasets:
-        with contextlib.redirect_stdout(io.StringIO()):  # silence per-run chatter
-            r1 = validate_predictor(experiment=main_predictor, model_type=model_type,
-                                    mc_experiment_id=ds, verbose=False)
-            r2 = validate_predictor(experiment=ds, model_type=model_type,
-                                    mc_experiment_id=ds, verbose=False)
-        s1, s2 = r1["summary"], r2["summary"]
+    for k, ds in enumerate(datasets, 1):
+        # run each distinct predictor once (a main predictor == ds is the α-specific one)
+        experiments = list(dict.fromkeys(list(main_predictors) + [ds]))
+        print(f"[{k}/{len(datasets)}] {ds}: {len(experiments)} predictor(s)...", flush=True)
+        t0 = time.time()
+        res = {}
+        with contextlib.redirect_stdout(io.StringIO()):  # silence per-run chatter (progress -> stderr)
+            for exp in experiments:
+                res[exp] = validate_predictor(experiment=exp, model_type=model_type,
+                                              mc_experiment_id=ds, verbose=False, progress=True)
+        print(f"    {ds} done in {time.time() - t0:.0f}s", flush=True)
+        base = res[experiments[0]]["summary"]  # baseline/optimal identical across predictors
         rows.append({
             "dataset": ds,
-            "rmse_main_predictor": s1["rmse_predicted"]["mean"],
-            "rmse_alpha_specific": s2["rmse_predicted"]["mean"],
-            "rmse_baseline_c1": s1["rmse_baseline"]["mean"],
-            "rmse_optimal": s1["rmse_optimal"]["mean"],
+            "rmse_baseline_c1": base["rmse_baseline"]["mean"],
+            "rmse_main": {p: res[p]["summary"]["rmse_predicted"]["mean"] for p in main_predictors},
+            "rmse_alpha_specific": res[ds]["summary"]["rmse_predicted"]["mean"],
+            "rmse_optimal": base["rmse_optimal"]["mean"],
         })
 
-    main_alpha = main_predictor.split("_a")[-1]
-    h2 = f"with α={main_alpha} predictor"
-    header = (f"{'α':>6}{'c=1 (original SDN)':>22}{h2:>24}"
-              f"{'with α-specific predictor':>29}{'optimum c':>14}")
+    # ---- print table (one main column per predictor) ----
+    header = f"{'α':>6}{'c=1 (orig SDN)':>16}"
+    for p in main_predictors:
+        header += f"{('pred α=' + alpha_of(p)):>16}"
+    header += f"{'α-specific':>14}{'optimum c':>12}"
     print("=" * len(header))
-    print(f"ABSORPTION RMSE (displmodel={model_type}, main predictor={main_predictor})")
+    print(f"ABSORPTION RMSE (model={model_type}, mains={list(main_predictors)})")
     print(header)
     print("-" * len(header))
     for r in rows:
-        a = r["dataset"].split("_a")[-1]
-        print(f"{a:>6}{r['rmse_baseline_c1']:>22.2f}{r['rmse_main_predictor']:>24.2f}"
-              f"{r['rmse_alpha_specific']:>29.2f}{r['rmse_optimal']:>14.2f}")
+        line = f"{alpha_of(r['dataset']):>6}{r['rmse_baseline_c1']:>16.2f}"
+        for p in main_predictors:
+            line += f"{r['rmse_main'][p]:>16.2f}"
+        line += f"{r['rmse_alpha_specific']:>14.2f}{r['rmse_optimal']:>12.2f}"
+        print(line)
+
+    # final row: mean of each column across datasets (penalty vs matched = pred_mean − α-specific_mean)
+    means = {
+        "baseline_c1": float(np.mean([r["rmse_baseline_c1"] for r in rows])),
+        "main": {p: float(np.mean([r["rmse_main"][p] for r in rows])) for p in main_predictors},
+        "alpha_specific": float(np.mean([r["rmse_alpha_specific"] for r in rows])),
+        "optimal": float(np.mean([r["rmse_optimal"] for r in rows])),
+    }
+    print("-" * len(header))
+    line = f"{'mean':>6}{means['baseline_c1']:>16.3f}"
+    for p in main_predictors:
+        line += f"{means['main'][p]:>16.3f}"
+    line += f"{means['alpha_specific']:>14.3f}{means['optimal']:>12.3f}"
+    print(line)
     print("=" * len(header))
+    print("(mean = average RMSE across datasets, dB)")
 
     if save:
-        out = os.path.join(MC_EXPERIMENT_ROOT, f"absorption_table_{main_predictor}_{model_type}.json")
+        out = os.path.join(MC_EXPERIMENT_ROOT, f"absorption_table_{model_type}.json")
         with open(out, "w") as f:
-            json.dump({"main_predictor": main_predictor, "model_type": model_type, "rows": rows}, f, indent=2)
+            json.dump({"main_predictors": list(main_predictors), "model_type": model_type,
+                       "rows": rows, "column_means": means}, f, indent=2)
         print(f"Saved {out}")
     return rows
 

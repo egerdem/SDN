@@ -1,0 +1,565 @@
+
+%  ICASSP submission -- compressed conference version of the SW-SDN journal paper
+
+
+\documentclass{article}
+\usepackage{spconf,amsmath,graphicx,hyperref,amsfonts, booktabs,multirow,bm,cleveref,siunitx}
+\usepackage[export]{adjustbox}
+\usepackage{cite}
+\usepackage{subcaption}
+\usepackage{url}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\name{Ege Erdem \quad Zoran Cvetkovi\'c}
+
+  \address{King's College London, London, UK
+    }
+
+\begin{document}
+\ninept
+%\title{Position-Dependent Source Injection for Scattering Delay Networks}
+\title{Understanding the Early Energy Drop in Scattering Delay Networks}
+%\title{Source-Weighted Injection for Scattering Delay Networks}
+\maketitle
+
+\begin{abstract}
+Scattering Delay Networks (SDNs) are efficient artificial reverberators that render the direct sound and first-order reflections exactly and higher-order reflections approximately via recursive scattering at network nodes. Previous work has reported an abrupt, unexplained drop in the early portion of their energy decay curves (EDCs). We show that this deficit originates from the way in which the source signal is injected into the SDN nodes. Specifically, the source signal  enters SDN nodes  uniformly distributed across the incoming delay lines carrying reflections from other nodes. Consequently, second-order reflections are subject to a fixed attenuation that is independent of source position or acoustic properties of the room, resulting in the observed drop in the early EDC.
+To address this limitation, we propose the Source-Weighted SDN, which replaces uniform source injection with a one-parameter weighting that concentrates the source excitation along the geometrically dominant direction.
+Our simulations 
+over 128 source--receiver configurations in two rooms showed that the proposed approach reduced the 0--50\,ms EDC-RMSE to
+$0.40$\,dB in one room and  $0.19$\,dB in the other, without affecting the late decay and the computational efficiency of SDN.
+\end{abstract}
+
+\begin{keywords}
+artificial reverberation, room impulse response, scattering delay networks
+\end{keywords}
+
+% =====================================================================
+\vspace{-6pt}
+\section{Introduction}
+\label{sec:intro}
+\vspace{-6pt}
+
+% =====================================================================
+Artificial reverberation underpins spatial audio, virtual and augmented
+reality and interactive gaming, where plausible room acoustics must be
+synthesised at low cost~\cite{valimakiFiftyYearsArtificial2012}. Delay networks
+are among the most efficient families available: Feedback Delay Networks
+(FDNs)~\cite{Jot1991} generate a dense, smoothly decaying tail from a few
+recirculating delay lines, and are equivalent to a single lossless scattering
+junction connecting $N$ bidirectional waveguides~\cite{Rocchesso1997circulant}.
+FDNs, however, carry no explicit geometric link to the room: direct sound and
+early reflections must be grafted on through separate taps or hybridised with a
+geometric method~\cite{Wendt2014}, and delay lengths are chosen
+heuristically. They can therefore under-represent the energy build-up
+dominating the first 50--100\,ms of a real room response~\cite{Moorer1979},
+which governs the perceptually critical direct-to-reverberant
+ratio~\cite{neidhardt2021drr,Zahorik2002}.
+
+Scattering Delay Networks (SDN)~\cite{SDNjournal} close this gap by placing
+a scattering node at each first-order reflection point and setting every delay
+to a wall-to-wall flight time, so that the direct sound and all first-order
+reflections are reproduced with exact timing and amplitude while higher orders
+are approximated recursively. SDN has been rated the most natural among several
+reverberators in a listening test~\cite{Djordjevic2020}, extended to coupled
+volumes~\cite{timu,das_coupled}, hybridised with the ISM to render reflections up to an
+order $K$ exactly (HO-SDN)~\cite{SDNwaspaa}, and made differentiable so
+that scattering matrices, wall filters and extraction weights can be fitted to a
+measured response~\cite{mezza2025dsdn}. That body of work documented, but did not
+explain or address, an unexpected drop in the early portion of the SDN energy decay curve
+(EDC) relative to ISM; notably, the differentiable formulation leaves the source
+injection uniform.
+
+This paper identifies the root cause of that deficit. We show analytically that the uniform source injection inherited from digital waveguide meshes~\cite{murphy2007_DWMreview} causes attenuation of second-order reflections by a factor $1/(N\!-\!1)$, where $N$ is the number of walls, regardless of the source and receiver positions, or room parameters, making the EDC mismatch source-position dependent. 
+%We then propose \emph{source-weighted} injection: a one-parameter weight family that redistributes  the source pressure toward the geometrically dominant direction. 
+We then propose Source-Weighted SDN (SW-SDN), which uses \emph{source-weighted} injection: a one-parameter weight family that redistributes the source pressure toward the geometrically dominant direction.
+The correction leaves the topology, the scattering matrix, the delay
+lines and the complexity of SDN unchanged.
+
+% =====================================================================
+\vspace{-6pt}
+\section{Scattering Delay Network}
+\label{sec:background}
+\vspace{-6pt}
+%=====================================================================
+SDN approximates each wall by a scattering node placed at the point where the
+first-order reflection bounces (see Fig.~\ref{fig:sdn}(a)). Nodes are connected
+via bidirectional delay lines of length
+$D_{k,j}\!=\!\lfloor F_s\|\mathbf{x}_k-\mathbf{x}_j\|/c\rfloor$, where $c$ and $F_s$ are the speed of sound and  the sampling rate, respectively. Each node redistributes its
+$N\!-\!1$ incoming waves from other walls through the unitary scattering matrix
+\begin{equation}
+\label{eq:S}
+\mathbf{S} = \tfrac{2}{N-1}\mathbf{1}_{(N-1)} - \mathbf{I}_{(N-1)},
+\end{equation}
+where $\mathbf{1}_{(N-1)}$ is a matrix of ones, 
+so that higher-order reflections arise recursively.
+Wall absorption modifies the scattering matrix as $\mathbf{S}_{\text{eff}}\!=\!\beta\mathbf{S}$, where
+$\beta\!=\!\sqrt{1-\alpha}$ and $\alpha$ is the wall absorption coefficient, or through minimum-phase
+filters~\cite{SDNjournal}; the frequency-independent form is used throughout this paper. Towards describing the operation of scattering nodes,  let $\mathbf{p}_k^{+}\!=\![p_{k1}^{+},\dots,p_{k,N-1}^{+}]^{T}$
+be the vector of the waves arriving along the delay lines to a node $k$ from other nodes, and
+$\mathbf{p}_k^{-}$ be the vector of waves scattered back along those same lines. The source
+is added to every incoming wave according to $\tilde p_{ki}^{+}=p_{ki}^{+}+p_S/2$ (see Fig.~\ref{fig:sdn}(b)), so that
+\begin{equation}
+\label{eq:p_tilde}
+\tilde{\mathbf{p}}_k^{+}=\mathbf{p}_k^{+}+\tfrac{p_S}{2}\,\mathbf{1}_{N-1},
+\qquad
+\mathbf{p}_k^{-}=\mathbf{S}_{\text{eff}}\,\tilde{\mathbf{p}}_k^{+}.
+\end{equation}
+%This uniform injection, inherited from the isotropic excitation of digital waveguide meshes~\cite{murphy2007_DWMreview}, is the object of this paper. 
+The pressure of
+node $k$, sent to the receiver, is the scaled sum of the waves entering it,
+\begin{equation}
+\label{eq:node_pressure}
+p_k=\tfrac{2}{N-1}\,\mathbf{1}_{N-1}^{T}\,\tilde{\mathbf{p}}_k^{+}~.
+\end{equation}
+Spherical spreading is modelled by the source-to-node and node-to-receiver path gains,
+\begin{equation}
+\label{eq:gains}
+g_{s,k}=\frac{G}{\|\mathbf{x}_s-\mathbf{x}_k\|},
+\qquad
+g_{k,r}=\Bigl(1+\tfrac{\|\mathbf{x}_k-\mathbf{x}_r\|}{\|\mathbf{x}_s-\mathbf{x}_k\|}\Bigr)^{-1},
+\end{equation}
+where $\mathbf{x}_s$, $\mathbf{x}_k$ and $\mathbf{x}_r$ are the source, node and
+receiver positions, and $G\!=\!c/F_s$ is the distance propagated in one sample. Their product,
+$g_{s,k}g_{k,r}=G/(\|\mathbf{x}_s-\mathbf{x}_k\|+\|\mathbf{x}_k-\mathbf{x}_r\|)$,
+conforms with the $1/d$ law applied to the full first-order path lengths, so first-order
+reflections reach the receiver with correct amplitudes~\cite{SDNjournal}.
+
+\begin{figure}[h]
+  \centering
+  \begin{subfigure}[b]{0.45\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figs/sdn_2d.png}
+    \caption{}
+  \end{subfigure}%
+  \hfill
+  \begin{subfigure}[b]{0.52\linewidth}
+    \centering
+    \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[x=1.05cm,y=0.95cm,>={Stealth[length=1.6mm]},font=\scriptsize,
+       sum/.style={circle,draw,inner sep=0pt,minimum size=3.2mm}]
+      \node[circle,fill,inner sep=1.8pt] (src) at (1.35,3.25) {};
+      \node[left,inner sep=4pt] at (src) {source};
+      \foreach \x in {0.85,1.10,1.35,1.60,1.85}{\draw[->,dashed] (src) -- (\x,3.80);}
+      \node[anchor=north west,align=left,inner sep=1pt] at (1.90,3.85) {to other\\ nodes};
+      \draw (1.35,3.25) -- node[right,inner sep=2pt]{$\tfrac{1}{2}p_S$} (1.35,2.65);
+      \draw (0.45,2.65) -- (2.25,2.65);
+      \foreach \y/\x/\i/\w/\lab in {2.0/0.45/1/0.4/{1},
+                                    1.5/0.90/2/0.4/{1},
+                                    1.0/1.35/3/0.4/{1},
+                                    0.5/1.80/4/0.4/{1},
+                                    0./2.25/5/0.4/{1}}{
+        \node[sum] (J\i) at (\x,\y) {};
+        \draw (J\i.west)--(J\i.east);  \draw (J\i.south)--(J\i.north);
+        \draw[->,dashed] (-0.30,\y) -- (J\i.west);
+        \node[left,inner sep=1.5pt] at (-0.30,\y) {$p^{+}_{k\i}$};
+        \draw[->,line width=\w pt] (\x,2.65) -- (J\i.north);
+        \node[right,inner sep=1.5pt] at ({\x-0.02},2.47) {$\lab$};
+        \draw[->,dashed] (J\i.east) -- (2.70,\y);
+      }
+      \draw (2.70,-0.25) rectangle (3.05,2.25);
+      \node[rotate=90] at (2.9,1.0) {$\mathbf{S}_{\mathrm{eff}}$};
+      \node[above,inner sep=2pt] at (2.93,2.25) {node $k$};
+    \end{tikzpicture}}
+    \caption{}
+  \end{subfigure}
+  \caption{SDN topology. (a) Bidirectional node-to-node delay lines (solid), source-to-node lines (dash-dot), node-to-receiver lines (dashed), direct path (dotted). (b) Source injection into SDN nodes.}
+  %Source-weighted injection at node $k$ with $\mathbf{w}\!=\![c_n\,c_n\,c\,c_n\,c_n]^{T}$: the dominant channel carries $c$, the other four share $c_n\!=\!(5-c)/4$;  $c\!=\!1$ recovers the original SDN.
+  \label{fig:sdn}
+\end{figure}
+
+% =====================================================================
+\vspace{-6pt}
+\section{Amplitude Drop in SDN}
+\label{sec:amplitude_drop}
+\vspace{-6pt}
+% =====================================================================
+The early energy loss of SDN was observed in~\cite{SDNwaspaa}; 
+%The early energy loss of SDN was observed in~\cite{SDNwaspaa} as a drop in the energy decay curve (EDC), the backward integral of the squared impulse response ~\cite{Schroeder_EDC_1965}. 
+Higher-Order SDN (HO-SDN), which renders reflections up to order $K$ exactly, does not mitigate this drop, but only defers it (see Fig.~\ref{fig:edc_ned}(a)).
+
+\vspace{-4pt}
+\subsection{Early Reflection Amplitudes}
+\label{sec:early_reflection_amplitudes}
+\vspace{-4pt}
+To understand the cause of this EDC drop, we track early reflection amplitudes for a Dirac source $p_S[n]=\delta[n]$,
+lossless walls and unit distance gains ($g_{s,k}\!=\!g_{k,r}\!=\!1$), so the only attenuation is produced by the network itself. A cuboid room, $N\!=\!6$, is assumed throughout.
+%Note from~\eqref{eq:S} that $\mathbf{S}\mathbf{1}_{N-1}=\mathbf{1}_{N-1}$: a uniform incoming wave vector scatters into an identical outgoing wave.
+
+For \textit{first-order} paths [source -- node$_k$ -- mic], no reflections have yet arrived from
+other nodes, $\mathbf{p}_k^{+}\!=\!\mathbf{0}$ and $p_S\!=\!1$, so
+$\tilde{\mathbf{p}}_k^{+}=\tfrac{1}{2}\mathbf{1}_{N-1}$.
+The node thus emits
+$\mathbf{p}_k^{-}=\mathbf{S}\bigl(\tfrac{1}{2}\mathbf{1}_{N-1}\bigr)=\tfrac{1}{2}\mathbf{1}_{N-1}$,
+an equal source share to each neighbour, while $p_k \!=\! \frac{2}{N-1} \frac{N-1}{2} \!=\! 1$ by~\eqref{eq:node_pressure}, preserving the unit source amplitude.
+
+For \textit{second-order} paths, let the only arrival at node $j$ be the
+wave scattered from node $k$ -- its amplitude is
+$\frac{1}{2}$ -- %which is the most common situation in the early reflection phase, 
+and let the source pulse not arrive
+simultaneously, so $p_S\!=\!0$. The incoming vector at node $j$ is then
+$\tilde{\mathbf{p}}_j^{+}=\tfrac{1}{2}\mathbf{e}_k$, where $\mathbf{e}_k$ is
+zero except for a $1$ in the position of the line from node $k$, so
+\eqref{eq:node_pressure} gives
+\begin{equation}
+\label{eq:loss}
+p_j=\tfrac{2}{N-1}\,\mathbf{1}_{N-1}^{T}\bigl(\tfrac{1}{2}\mathbf{e}_k\bigr)
+   =\frac{1}{N-1}~.
+\end{equation}
+The amplitude of
+isolated second-order reflections is thus set to $\frac{1}{(N\!-\!1)}$ by the
+architecture alone. Fig.~\ref{fig:rir} shows the corresponding RIR: the direct
+sound and the six first-order reflections with unit amplitude, after which
+the second-order band drops to exactly $\tfrac{1}{5}p_S$, independent of the room geometry or source position.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/rir_noabs_v1.pdf}
+  \caption{RIR  example in a room with no wall or distance losses. The yellow band marks the direct sound and six first-order reflections. The pink band marks the second-order
+  reflections.}
+  \label{fig:rir}
+\end{figure}
+
+\vspace{-4pt}
+\subsection{Source-Position Dependence of the Mismatch}
+\label{sec:spatial_dependence}
+\vspace{-4pt}
+The physical ground truth, modelled here by ISM, instead exhibits spatially
+varying reflection amplitudes, and this is not an ISM artefact. Measurements
+confirm that sound decay accelerates as the source approaches absorbing
+boundaries~\cite{novoselova2020,ciric2023}. Near a boundary, the early reflection
+paths become comparable in length to the direct path, energy is shared among a
+cluster of strong early arrivals. 
+%and the ISM-EDC descends rapidly through discrete steps that release much of the total energy early.
+Since EDC is obtained by backward integration of the squared RIR, the ISM-EDC descends rapidly in discrete steps as much of the total energy arrives early.
+%these arrivals produce discrete steps in the ISM-EDC, causing it to descend rapidly as much of the total energy is released early.
+SDN exhibits a similar behaviour, since the intrinsic $1/(N\!-\!1)$ attenuation suppresses
+second- and higher-order reflections relative to the direct sound and the six
+first-order reflections. Thus, for boundary-adjacent sources the two EDC
+profiles coincidentally align. As the source moves inward, first-order paths
+lengthen, ISM energy spreads more evenly in time, and the energy decays more gradually, now unlike SDN which exhibits the same early energy drop for all source positions (see Fig.~\ref{fig:spatial}(a,b)). 
+The uniform injection, natural
+for the densely connected isotropic junctions of a waveguide mesh, imposes on the sparse irregular SDN network a fixed attenuation that leaves no freedom to
+adapt the early energy profile to the spatially varying regimes described above. 
+Sec.~\ref{sec:eval} quantifies this mismatch and demonstrates that it is driven primarily by the source position.
+
+\vspace{-6pt}
+\section{Proposed Approach: Source-Weighted SDN}
+\label{sec:proposed}
+\vspace{-6pt}
+% =====================================================================
+We propose to replace the uniform injection in~\eqref{eq:p_tilde} by a source weight
+vector $\mathbf{w}_k\in\mathbb{R}^{N-1}$ governing how $p_S$ is distributed over the $N\!-\!1$ incoming channels of node $k$:
+\begin{equation}
+\label{eq:p_tilde_new}
+\tilde{\mathbf{p}}_{k}^{+}=\mathbf{p}_{k}^{+}+\tfrac{p_S}{2}\,\mathbf{w}_k .
+\end{equation}
+The original SDN corresponds to $\mathbf{w}_k\!=\!\mathbf{1}_{N-1}$. 
+
+\textit{One-parameter family.} At node $k$ we identify a dominant incoming index
+$i_d$ and assign it the weight $c_k$, sharing the remainder uniformly over the remaining
+$N\!-\!2$  channels, subject to the constraint defined below.
+
+\textit{Constraint 1: exact first-order reflections.} Substituting $\tilde{\mathbf{p}}_k^{+}=\tfrac{p_S}{2}\mathbf{w}_k$ into~\eqref{eq:node_pressure} gives a first-order reflection amplitude $\tfrac{p_S}{N-1}\sum_i w_{k,i}$, which is preserved if and only if
+\begin{equation}
+\label{eq:constraint1}
+\textstyle\sum_{i=1}^{N-1} w_{k,i}=N-1.
+\end{equation}
+This constraint leads to the following source injection rule
+\begin{equation}
+w_{k,i}=
+\begin{cases}
+c_k, & i=i_d \quad\text{(dominant)},\\[2pt]
+c_{k,n}=\dfrac{N-1-c_k}{N-2}, & i\neq i_d \quad\text{(non-dominant)} .
+\end{cases}
+\label{eq:one_param_family}
+\end{equation}
+Since $N\!=\!6$, $c_{k,n}\!=\!(5-c_k)/4$. 
+The $c_k\!=\!1$ and $c_k\!=\!5$ correspond to the uniform baseline and a purely specular injection, respectively. %, with intermediate values trading diffusion for directionality. 
+The dominant index is
+the node $j$ minimising the angular deviation $|\theta_{sk}-\theta_{kj}|$ between
+the source-to-node incidence and the node-to-node reflection angle, thereby coarsely approximating the mirror direction, and is precomputed once since the node positions are fixed. %Drawing $i_d$ at random instead gives marginally different results, and the specular choice is adopted as it grounds the injection in the room geometry.
+
+\textit{Constraint 2: admissible second-order amplitudes.} At the first source arrival with no other incoming waves ($\mathbf{p}_k^+\!=\!\mathbf{0}$), a unit pulse $p_S\!=\!1$ yields $\mathbf{p}_k^{-}=\mathbf{S}\bigl(\tfrac{1}{2}\mathbf{w}_k\bigr)=\mathbf{1}-\tfrac{1}{2}\mathbf{w}_k$,
+with components $1-\tfrac{c_k}{2}$ along the dominant direction. When such a component arrives alone at a
+neighbouring node, $\tilde{\mathbf{p}}^{+}$ at that node has a single nonzero entry, and~\eqref{eq:node_pressure} returns second-order amplitudes $|2-c_k|/(N\!-\!1)$. Requiring
+that a second-order reflection not exceed its excitation $p_S\!=\!1$ yields
+\begin{equation}
+\label{eq:constraint2}
+\frac{|2-c_k|}{N-1}\le 1~, \ \ N=6~,
+\quad\Longleftrightarrow\quad
+-3\le c_k\le 7 .
+\end{equation}
+%applied per coefficient, the dominant branch being the binding one. The bound is per-wall by construction, as the second-order amplitude depends only on the $c_k$ of the launching wall. 
+
+
+\vspace{-4pt}
+\subsection{Effect of the Source Weight on the Node Pressures}
+\label{sec:wavefront}
+\vspace{-4pt} 
+ 
+The second-order amplitudes derived above are the first step of a recursion that source-weighted injection reshapes. 
+Fig.~\ref{fig:nodeevo} traces the resulting
+reflection amplitude along one dominant and one non-dominant propagation path, under the lossless isolated-pulse conditions of
+Sec.~\ref{sec:early_reflection_amplitudes}; for $c\!=\!1$ both amplitudes are equal to $\tfrac{1}{5}$ at the second order, the drop derived in~\eqref{eq:loss}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figs/sim-mic-pressures-c_-3_-1_1_3_5_7.pdf}
+  \caption{Evolution of the microphone pressure along the dominant (left)
+  and non-dominant (right) propagation path, for several $c$, under no wall or distance losses. 
+  At  $c\!=\!1$ (SDN), the second-order magnitude of both paths is $\tfrac{1}{5}$. Note the different vertical scales.}
+  \label{fig:nodeevo}
+\end{figure}
+
+
+The relative magnitudes of the dominant and non-dominant wave amplitudes sets how directional the
+injection is, the original SDN ($c\!=\!1$) being the isotropic case. The norm of the source weight vector controls the energy that enters the network. The injected energy
+$E_{\mathrm{inj}}=\tfrac{p_S^{2}}{4}\|\mathbf{w}_k\|_2^{2}$, normalised by the
+standard SDN injection $E_0=\tfrac{p_S^{2}}{4}(N\!-\!1)$, gives the
+\emph{energy-gain}
+\begin{equation}
+\label{eq:gain_factor}
+\Gamma(c)=\frac{E_{\mathrm{inj}}}{E_0}=\frac{\|\mathbf{w}\|_2^{2}}{N-1}
+        %=\frac{4c^{2}+(5-c)^{2}}{4(N-1)}
+        =1+\frac{(c-1)^{2}}{N-2} .
+\end{equation}
+%Every port of the junction carries unit characteristic admittance, so $\|\mathbf{p}^{\pm}\|_2^{2}$ is the instantaneous acoustic power carried by the waves and $\Gamma$ is the factor by which SW-SDN over-drives the recursive network relative to SDN. 
+%
+%\begin{table}[h]
+%\centering
+%\caption{Outgoing wave amplitudes at the first scattering event and energy-gain factor
+%as functions of the source weight $c$, evaluated at integer $c$. The node subscript is omitted.
+%The original SDN in bold.}
+%\label{tab:cmetrics}
+%\setlength{\tabcolsep}{4.5pt}
+%\renewcommand{\arraystretch}{1.2}
+%\begin{tabular}{l@{\hspace{8pt}}cccccc}
+%\toprule
+%$c$ & $-3$ & $-1$ & $\mathbf{1}$ & $3$ & $5$ & $7$ \\
+%\midrule
+%$c_n=(5-c)/4$
+%    & 2 & 1.5 & $\mathbf{1.0}$ & 0.5 & 0.0 & $-0.5$ \\
+%$|p^-_{\mathrm{dom}}|=|1-\frac{c}{2}|$
+%    & 2.5 & 1.5 & $\mathbf{0.5}$ & 0.5 & 1.5 & 2.5 \\
+%$|p^-_{\mathrm{non}}|=|1-\frac{c_n}{2}|$
+%    & 0 & 0.25 & $\mathbf{0.5}$ & 0.75 & 1.0 & 1.25 \\
+%$\Gamma(c)$
+%    & 5.00 & 2.00 & $\mathbf{1.00}$ & 2.00 & 5.00 & 10.00 \\
+%\bottomrule
+%\end{tabular}
+%\end{table}
+%
+%\noindent Table~\ref{tab:cmetrics} illustrates these quantities at integer $c$. 
+The energy gain is unity for the original SDN and increases quadratically as $c$ moves away from \(c=1\), injecting additional energy that increases reflection amplitudes starting with the second order, whilst leaving the first order reflections and the late EDC slope unaffected
+(Fig.~\ref{fig:edc_ned}(a), inset).
+%
+%In the $c\!<\!1$ columns of Table~\ref{tab:cmetrics} the non-dominant launch amplitude, $|p^-_{\mathrm{non}}|$, decreases toward zero, and the right panel of Fig.~\ref{fig:nodeevo} shows the corresponding traces at or near zero from the second order onwards. The dense early reflections of SDN is then replaced by a fewer, more isolated pulses, and since the normalised echo density (NED)~\cite{Abel2006ASR} measures how quickly a response evolves from isolated pulses into a diffuse texture, its rise is delayed: the NED of $c\!=\!-3$ in Fig.~\ref{fig:edc_ned}b falls below the ISM. 
+As $\Gamma$ depends on $c$ only through $(c-1)^{2}$, a weight $c$ and its
+complement $2-c$ inject equal energy and yield nearly identical energy decay, as
+shown for $c\!=\!5$ and $c\!=\!-3$ in Fig.~\ref{fig:edc_ned}(a). Complementary weights thus have the same effect on the energy decay curve, however, {\sl normalised echo density} (NED) provides an additional criterion that further constrains the admissible range of $c$.
+
+It can be observed from Fig.~\ref{fig:nodeevo} (right panel) that for $c\!<\!1$
+the amplitudes of reflections following the first order one  decrease towards zero, vanishing at $c\!=\!-3$. Fewer or weaker early reflections therefore reach
+the receiver, and since the normalised echo density (NED)~\cite{Abel2006ASR}
+measures how quickly a response evolves from isolated pulses into a diffuse
+texture, its rise is delayed for $c\!<\!1$: the NED of $c\!=\!-3$ in
+Fig.~\ref{fig:edc_ned}(b) remains below that of ISM.
+The original SDN, however, launches along all $N\!-\!1$ branches
+including geometrically invalid ones and its NED rises faster than ISM.
+Since the echo density for $c\!<\!1$ rises more slowly than that of ISM, we set
+the lower bound on $c$ to $c\!=\!1$ and take the upper bound from~\eqref{eq:constraint2},
+restricting the search domain to $c\in[1,7]$.
+%The energy-gain factor also accounts for the complementary pairs $(c,2-c)$ of
+%Table~\ref{tab:cmetrics}, since they share the same $\|\mathbf{w}\|_2^{2}$:
+%equal injected energy yields nearly identical energy decay, confirmed in Fig.~\ref{fig:edc_ned}a for $c\!=\!5$ and $c\!=\!-3$. 
+%However, their non-dominant amplitudes differ—varying from $0$ to $1.0$ (Table~\ref{tab:cmetrics})—resulting in different echo densities. 
+The optimal source weight lies between these integers, and is obtained by optimization in the next section.
+
+\begin{figure}[h]
+  \centering
+  \begin{subfigure}[b]{\linewidth}
+    \centering
+    \includegraphics[
+      width=0.96\linewidth,
+      trim={0cm 1.5cm 0.2cm 0cm},
+      clip
+    ]{figs/edc_aes_room.pdf}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{\linewidth}
+    \centering
+    \includegraphics[width=.94\linewidth]{figs/ned_aes_room.pdf}
+  \end{subfigure}
+  \caption{EDC (top) and NED (bottom) for the Room~A source--receiver pair, for
+  SW-SDN at representative $c$, compared with ISM, SDN and HO-SDN. The complementary
+  pair $c\!=\!5$ and $c\!=\!-3$ injects equal energy~\eqref{eq:gain_factor} and
+  yields near-identical EDCs, yet differs in NED. HO-SDN only defers the energy drop. Red lines mark
+  the ends of the first and second reflection orders.}
+  \label{fig:edc_ned}
+\end{figure}
+
+
+\vspace{-6pt}
+\section{Optimization and Evaluation}
+\label{sec:eval}
+\vspace{-6pt}
+
+\subsection{Setup and Optimization Schemes}
+\vspace{-4pt}
+
+SW-SDN is evaluated on two cuboid rooms from the SDN literature, retaining the
+dimensions and absorption coefficients of the original studies: Room~A, $9\times
+7\times 4$\,m, $\alpha\!=\!0.20$, $T_{60}\!=\!0.80$\,s~\cite{SDNaes}, and
+Room~J, $3.2\times 4\times 2.7$\,m, $\alpha\!=\!0.10$,
+$T_{60}\!=\!0.86$\,s~\cite{SDNjournal}. Four source
+positions per room: centre $(w/2,d/2)$, lower-left $(2\mu,2\mu)$, top-middle
+$(w/2,d\!-\!2\mu)$ and upper-right $(w\!-\!\mu,d\!-\!2\mu)$, where $w, d$ and $\mu$ are the width, depth, and  margin
+$\mu\!=\!0.5$\,m, respectively, at elevation  $z_{\text{src}}\!=\!2$\,m, are each paired with a
+$4\!\times\!4$ uniform receiver grid at elevation $z\!=\!1.5$\,m (see Fig.~\ref{fig:spatial}),
+giving $128$ configurations. The reference is \texttt{rimpy}~\cite{enzo_rism}, a
+randomised ISM with 10\,cm jitter and negative reflection coefficients (zero-DC
+RIRs) as in~\cite{SDNwaspaa}. 
+%The accuracy is measured using the 0--50\,ms EDC-RMSE with respect to the reference.
+Accuracy is quantified by the EDC-RMSE, the RMS difference between the SW-SDN
+and reference ISM EDCs over the first $50$\,ms.
+
+Before we proceed with the optimization, as an illustration of the effect of SW-SDN, Fig.~\ref{fig:spatial}(a,b) show the 0--50\,ms EDC-RMSE for two source positions, centre and lower-left, in Room A.
+It can be observed that the errors for the source in the centre are markedly higher at all receiver positions, compared to the errors for the source in the lower-left position, as discussed in Section \ref{sec:spatial_dependence}.
+In fact errors of the source in the centre reach $6$ dB for receivers closer to the source than illustrated in the figure. 
+The clarity indices $C_{50}$ and $C_{80}$~\cite{bradley_2003}, governed by the same early-to-late energy ratios as the EDC,  for the centre source deviate from the ISM by $3.45$ and $2.00$\,dB, respectively, which is well beyond the $\sim\!1$\,dB JND~\cite{ISO3382_1_2009,cox_1993}.
+This early EDC mismatch in the standard SDN is therefore expected to be perceptually relevant, however, formal subjective listening tests are needed to quantify it. For centre source, the integer $c$ that minimizes the 0--50\,ms EDC-RMSE over the considered grid of receivers is $c\!=\!5$. The corresponding errors are shown in Fig.~\ref{fig:spatial}(c) while the deviations of $C_{50}$ and $C_{80}$ are reduced to $0.54$ and $1.19$\,dB, respectively\footnote{Per-pair RIRs, EDCs, $T_{60}$, $C_{50}$ and $C_{80}$ at integer $c$'s:  \url{https://egerdem.github.io/sw-sdn-demo/}}. For the source in lower-left corner, the deviations from the ISM in the terms of  0--50\,ms EDC-RMSE are much smaller (Fig.~\ref{fig:spatial}(b)), so with the optimal integer $c$, which is $c\!=\!2$ in this case, some, but marginal improvement is achieved, as shown in Fig.~\ref{fig:spatial}(d).
+This illustrates that the optimal $c$ depends on the source position, and that even optimization restricted to discrete set of integer $c$ reduces the error to well below $1$ dB.
+
+
+
+\begin{figure}[h]
+  \centering
+  % Row 1
+  \begin{subfigure}[b]{0.5\linewidth}
+    \includegraphics[width=\linewidth]{figs/fig_spatial_edc_err_aes_FULLGRID_center_source_ref_RIMPY-neg10_c1orj.png}
+    \caption{SDN, centre source}
+  \end{subfigure}%
+  \begin{subfigure}[b]{0.5\linewidth}
+    \includegraphics[width=\linewidth]{figs/fig_spatial_edc_err_aes_FULLGRID_lower_left_source_ref_RIMPY-neg10_c1orj.png}
+    \caption{SDN, lower-left source}
+  \end{subfigure}
+
+  % Row 2
+  \begin{subfigure}[b]{0.5\linewidth}
+    \includegraphics[width=\linewidth]{figs/fig_spatial_edc_err_aes_FULLGRID_center_source_ref_RIMPY-neg10_c5.png}
+    \caption{SW-SDN ($c=5$), centre src.}
+  \end{subfigure}%
+  \begin{subfigure}[b]{0.5\linewidth}
+    \includegraphics[width=\linewidth]{figs/fig_spatial_edc_err_aes_FULLGRID_lower_left_source_ref_RIMPY-neg10_c2.png}
+    \caption{SW-SDN ($c=2$), lower-left src.}
+  \end{subfigure}
+    \caption{0--50\,ms EDC-RMSE across the receiver grid in Room A. SW-SDN uses the integer weights that minimize the mean error.
+    %0--50\,ms EDC-RMSE across the receiver grid (white) in Room A. (a) SDN, centre source; (b) SDN, lower-left source; (c,d) corresponding SW-SDN results using optimal integer source weights ($c=5$ and $c=2$, respectively).
+    }
+  \label{fig:spatial}
+\end{figure}
+
+Optimization of source weights over a continuum is considered  under four
+schemes: $c_{\text{src}}$, one scalar applied to all six walls,
+optimised per source position; $c_{\text{global}}$, one scalar applied to all six walls optimised over the
+whole grid of source positions; $\mathbf{c}_{\text{wall-src}}$, a per-wall vector $[c_1,\dots,c_6]$ which assigns a different $c$ to each wall, 
+optimised per source position; and $\mathbf{c}_{\text{wall-glob}}$, a per-wall vector, which assigns a different $c$ to each wall, but  
+optimised over the whole grid of four source positions. The scalar schemes use a bounded Brent line search over $c\in[1,7]$
+($x_{\text{atol}}\!=\!10^{-3}$); the six-dimensional ones use differential
+evolution over the same bounds applied per coefficient, with a population of
+$15\!\times\!6$, followed by local L-BFGS-B refinement. The objective is the mean
+0--50\,ms EDC-RMSE.
+
+\vspace{-4pt}
+\subsection{Results}
+\vspace{-4pt}
+
+Table~\ref{tab:optim} shows the optimization results. We can observe that adapting to the \emph{source position} gains 
+more than per-wall flexibility. In Room~A a single scalar for all sources and
+receivers ($c_{\text{global}}\!=\!3.66$) lowers the mean RMSE from $1.15$ to
+$0.69$\,dB, but over-corrects the boundary-adjacent sources, raising the
+lower-left and upper-right errors above those of SDN; per-wall degrees of freedom at that global level reach $0.50$\,dB. 
+One scalar per source position does better still, $0.40$\,dB, and combining both degrees of freedom gains a
+further $0.05$\,dB only. 
+Room~J follows the same ordering with narrower margins,
+$0.23$\,dB for $c_{\text{global}}$ and $0.19$\,dB for $c_{\text{src}}$ compared to
+$0.87$\,dB for SDN, as its per-source optima vary less. The optimal weights are
+consistent with Sec.~\ref{sec:spatial_dependence}: large for central sources
+($c\!=\!4.78$ in Room~A), falling to $c\!=\!1$ for the upper-right source, where the standard
+SDN already performs well.
+% Table~\ref{tab:optim} shows that adapting to the \emph{source position} matters
+% more than per-wall flexibility. In Room~A a single global scalar for all source and receivers
+% ($c_{\text{global}}\!=\!3.66$) already halves the mean RMSE, $1.15\!\to\!0.69$\,dB,
+% with no per-source tuning at all, and adding per-wall freedom at that global
+% level reaches $0.50$\,dB. Yet one scalar per source position does better still,
+% $0.40$\,dB, and combining both degrees of freedom gains a further $0.05$\,dB
+% only. The same ordering holds in Room~J, where $c_{\text{src}}$ attains
+% $0.19$\,dB against $0.87$\,dB for SDN. The optimal weights are consistent with Sec.~\ref{sec:spatial_dependence}: large for central sources ($c\!=\!4.78$ in
+% Room~A), falling toward $c\!=\!1$ for boundary-adjacent ones ($c\!=\!0.98$
+% upper-right, where SDN is already near-optimal).
+
+\begin{table}[h]
+    \centering
+    \caption{Optimised source weights and mean 0--50 ms EDC-RMSE (dB) over the 16 receivers of each source. Reference: ISM. For vector schemes ($\mathbf{c}_{\text{wall-glob}}$ and $\mathbf{c}_{\text{wall-src}}$), the 6-dimensional optimized weights are omitted for brevity.}
+    \label{tab:optim}
+    %\scriptsize
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{1.4pt}
+    \begin{tabular}{l | cc cc cc cc c }
+        \toprule
+        & \multicolumn{2}{c}{Centre} & \multicolumn{2}{c}{Low-Left} & \multicolumn{2}{c}{Top-Mid.} & \multicolumn{2}{c}{Up.-Right} & \textbf{Avg.} \\
+        \textbf{Scheme} & $c$ & RMSE & $c$ & RMSE & $c$ & RMSE & $c$ & RMSE & \textbf{RMSE} \\
+        \midrule
+        \multicolumn{10}{l}{\textbf{Room A}} \\
+        \midrule
+        SDN  & 1 & 2.33 & 1 & 0.45 & 1 & 1.21 & 1 & 0.62 & 1.15 \\
+        $c_{\text{global}}$ & 3.66 & 0.61 & 3.66 & 0.77 & 3.66 & 0.34 & 3.66 & 1.04 & 0.69 \\
+        $c_{\text{src}}$    & 4.78 & 0.24 & 2.21 & 0.39 & 3.52 & 0.33 & 1 & 0.62 & 0.40 \\
+        $\mathbf{c}_{\text{wall-glob}}$ & Vec. & 0.44 & Vec. & 0.47 & Vec. & 0.29 & Vec. & 0.78 & 0.50 \\
+        $\mathbf{c}_{\text{wall-src}}$  & Vec. & 0.21 & Vec. & 0.31 & Vec. & 0.27 & Vec. & 0.62 & 0.35 \\
+        \midrule
+        \multicolumn{10}{l}{\textbf{Room J}} \\
+        \midrule
+        SDN  & 1 & 1.15 & 1 & 0.86 & 1 & 0.97 & 1 & 0.48 & 0.87 \\
+        $c_{\text{global}}$ & 3.78 & 0.18 & 3.78 & 0.22 & 3.78 & 0.20 & 3.78 & 0.34 & 0.23 \\
+        $c_{\text{src}}$    & 4.09 & 0.15 & 3.60 & 0.21 & 3.88 & 0.20 & 2.82 & 0.23 & 0.19 \\
+        $\mathbf{c}_{\text{wall-glob}}$ & Vec. & 0.20 & Vec. & 0.21 & Vec. & 0.19 & Vec. & 0.23 & 0.21 \\
+        $\mathbf{c}_{\text{wall-src}}$  & Vec. & 0.13 & Vec. & 0.19 & Vec. & 0.17 & Vec. & 0.20 & 0.17 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+
+
+% ---------------------------------------------------------------------
+
+
+% =====================================================================
+\vspace{-6pt}
+\section{Conclusion}
+\label{sec:conclusion}
+\vspace{-6pt}
+
+% =====================================================================
+We identified the root cause of the early energy deficit in SDN: injecting the
+source equally into the $N\!-\!1$ incoming lines of a node sets the amplitude of every isolated
+second-order reflection to $1/(N\!-\!1)$ independently of the source position,
+whereas the physical amplitude varies with it. The mismatch is largest for
+sources closest to the centre and decreases as sources move towards boundaries. We further proposed Source-Weighted SDN, which replaces the uniform injection with a one-parameter
+weighting that concentrates reflections along geometrically dominant directions,
+whilst leaving the scattering matrices, SDN topology and operation count unchanged.
+We identified the admissible range of the source injection parameter, that maintains the amplitudes of first order reflections and preserves the build up of the normalised echo density. Simulations show that 
+a single scalar injection coefficient applied to all surfaces and adapted to source position performs on par with a full per-wall search, indicating that the dominant early-EDC error is primarily source-position dependent. Future work will examine an analogous microphone extraction coefficient and
+derive a closed-form, geometry-based selection rule that replaces the per-source
+optimization, permitting real-time use. The evaluation will also be extended to
+a wider range of wall absorption coefficients and room geometries.
+
+\vfill\pagebreak
+\bibliographystyle{IEEEbib}
+\bibliography{references.bib}
+
+\end{document}

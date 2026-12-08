@@ -46,17 +46,17 @@ config = DataConfig(mode="legacy", legacy_files=[
 
     # "journal_FULLGRID_center_source.npz",
     # "journal_FULLGRID_top_middle_source.npz",
-    "journal_FULLGRID_upper_right_source.npz",
+    # "journal_FULLGRID_upper_right_source.npz",
     # "journal_FULLGRID_lower_left_source.npz",
 
     # "cube6_FULLGRID_center_source.npz",
     # "cube6_FULLGRID_top_middle_source.npz",
     # "cube6_FULLGRID_lower_left_source.npz",
 
-    # "aes_FULLGRID_center_source.npz",
-    # "aes_FULLGRID_top_middle_source.npz",
-    # "aes_FULLGRID_upper_right_source.npz",
-    # "aes_FULLGRID_lower_left_source.npz",
+    "aes_FULLGRID_center_source.npz",
+    "aes_FULLGRID_top_middle_source.npz",
+    "aes_FULLGRID_upper_right_source.npz",
+    "aes_FULLGRID_lower_left_source.npz",
 ])
 
 # config = DataConfig(mode="experiment", experiment_name="aes_fullgrid_perpair_srcgrid3x5_corner2.0_per_pair")
@@ -279,7 +279,7 @@ if __name__ == "__main__":
         obj,
         bounds=BOUNDS,
         strategy='best1bin',  # Default strategy, good balance
-        maxiter=5,  # Max generations (increase if not converging)
+        maxiter=30,  # Max generations (increase if not converging)
         popsize=15,  # Population size multiplier (15*6 = 90 candidates)
         tol=0.01,  # Tolerance for convergence
         mutation=(0.5, 1),  # Mutation factor

@@ -57,19 +57,19 @@ _project_root = os.path.dirname(_script_dir)  # Go up one level from research/ t
 # Option 1: Legacy mode (flat file structure)
 config = DataConfig(mode="legacy", legacy_files=[
 
-    # "journal_FULLGRID_center_source.npz",
-    # "journal_FULLGRID_top_middle_source.npz",
-    # "journal_FULLGRID_upper_right_source.npz",
-    # "journal_FULLGRID_lower_left_source.npz",
+    "journal_FULLGRID_center_source.npz",
+    "journal_FULLGRID_top_middle_source.npz",
+    "journal_FULLGRID_upper_right_source.npz",
+    "journal_FULLGRID_lower_left_source.npz",
 
     # "cube6_FULLGRID_center_source.npz",
     # "cube6_FULLGRID_top_middle_source.npz",
     # "cube6_FULLGRID_lower_left_source.npz",
 
-    "aes_FULLGRID_center_source.npz",
-    "aes_FULLGRID_top_middle_source.npz",
-    "aes_FULLGRID_upper_right_source.npz",
-    "aes_FULLGRID_lower_left_source.npz",
+    # "aes_FULLGRID_center_source.npz",
+    # "aes_FULLGRID_top_middle_source.npz",
+    # "aes_FULLGRID_upper_right_source.npz",
+    # "aes_FULLGRID_lower_left_source.npz",
 ])
 
 # Option 2: Experiment mode (uncomment to use)
@@ -90,9 +90,9 @@ OPTIMIZER = 'minimize_scalar'  # Options: 'minimize_scalar', 'basin_hopping', 'd
 BOUNDS = (1.0, 7.0)  # Bounds for c parameter
 
 # --- Two-Stage Optimization ---
-OPTIMIZE_SOURCE_INJECTION = True  # Set to False to skip Stage 1 and use c=1.0 (original SDN)
+OPTIMIZE_SOURCE_INJECTION = False  # Set to False to skip Stage 1 and use c=1.0 (original SDN)
 OPTIMIZE_MIC_WEIGHTING = True  # Set to True to enable Stage 2: mic_weighting optimization
-MIC_BOUNDS = (0.0, 6.5)  # Bounds for mic_weighting parameter
+MIC_BOUNDS = (0.0, 7.)  # Bounds for mic_weighting parameter
 SAVE_OPTIMISATION_RESULTS = False
 
 grid_name = "fullgrid"

@@ -85,7 +85,7 @@ PLOT_ISM_with_pra_rand10_airabsorb = False
 PLOT_ISM_rimPy_pos = False
 PLOT_ISM_rimPy_pos_rand10 = False
 PLOT_ISM_rimPy_neg = False
-PLOT_ISM_rimPy_neg_rand10 = True
+PLOT_ISM_rimPy_neg_rand10 = False # this is our baseline
 
 # tests
 wall1, wall2, wall3, wall4, wall5, wall6 = False, False, False, False, False, False
@@ -94,7 +94,7 @@ t1,t2,t3,t4,t5 = False, False, False, False, False
 fast1, fast2 = False, False
 testx = False
 
-TR = True  # Set to True to enable all SDN tests by default
+TR = False  # Set to True to enable all SDN tests by default
 # SDN Tests
 
 
@@ -103,11 +103,11 @@ RUN_SDN_Test1_spec = False
 RUN_SDN_Test_2 = TR
 RUN_SDN_Test_3 = TR
 RUN_SDN_Test0 = False
-RUN_SDN_Test1 = TR     # c=1 original
+RUN_SDN_Test1 = True     # c=1 original
 RUN_SDN_Test2 = TR
 RUN_SDN_Test3 = TR
 RUN_SDN_Test4 = TR
-RUN_SDN_Test5 = TR
+RUN_SDN_Test5 = True
 RUN_SDN_Test6 = TR
 RUN_SDN_Test7 = TR
 
@@ -159,16 +159,19 @@ RUN_SDN_mic_365_fast = False      # Fast method with mic_weighting=3.65
 RUN_SDN_mic_vec_standard = False  # Standard method with mic_weighting_vector (random 6-element)
 RUN_SDN_mic_vec_fast = False      # Fast method with mic_weighting_vector (random 6-element)
 
+RUN_SDN_c5_m2_standard = False
+
 # SDN Tests without attenuation
-RUN_SDN_Test1_noatt =   False
+RUN_SDN_Test1_noatt =   False # PAPER NO LOSS
 RUN_SDN_Test2_noatt =   False
-RUN_SDN_Test5_noatt = False
+RUN_SDN_Test3_noatt = False
+RUN_SDN_Test5_noatt = False # PAPER NO LOSS
 
 # HO-SDN Tests (Reference Leny)
 RUN_HO_N1 = False
-RUN_HO_N2 = True
+RUN_HO_N2 = False # ho-sdn n2
 RUN_HO_N2g = False
-RUN_HO_N3 = True
+RUN_HO_N3 = False # ho-sdn n3
 RUN_HO_N3g = False
 
 # HO-SDN Tests (My Implementation)
@@ -358,6 +361,19 @@ sdn_tests = {
         'label': "SDN c=2.21 m=2.33"  # Fixed label (was incorrectly "SDN mic=3.65")
     },
 
+    'SDN-c5_m2_standard': {
+        'enabled': RUN_SDN_c221_m233_standard,
+        'info': "c=5, m=2",
+        'calculator': 'sdn',
+        'flags': {
+            'specular_source_injection': True,
+            'source_weighting': 5,
+            'specular_mic_pickup': True,
+            'mic_weighting': 2,
+        },
+        'label': "SDN c=5 m=2"  # Fixed label (was incorrectly "SDN mic=3.65")
+    },
+
 
     # Mic-side Fast Method Validation Configs
     'SDN-mic_365_standard': {
@@ -502,7 +518,18 @@ sdn_tests = {
         }, 
         'label': ""
     },
-    
+
+'SDN-Test4.78':  {
+        'enabled': RUN_SDN_Test2_998,
+        'info': "c 4.78",
+        'calculator': 'sdn',
+        'flags': {
+            'specular_source_injection': True,
+            'source_weighting': 4.78,
+        },
+        'label': ""
+    },
+
     # Per-source optimized c values
     'SDN-c_center': {
         'enabled': RUN_SDN_c_center,
@@ -566,7 +593,7 @@ sdn_tests = {
         'label': "SDN"
     },
 
-    'Original, no loss': {
+    'SDN-Original (c=1), no loss': {
             'enabled': RUN_SDN_Test1_noatt,
             'info': "",
             'calculator': 'sdn',
@@ -579,6 +606,20 @@ sdn_tests = {
             },
             'label': "SDN"
         },
+
+    'SW-SDN (c=3), no loss': {
+                'enabled': RUN_SDN_Test3_noatt,
+                'info': "c3 noabs",
+                'calculator': 'sdn',
+                'flags': {
+                    'specular_source_injection': True,
+                    'source_weighting': 3,
+                    'ignore_wall_absorption': True,
+                    'ignore_src_node_atten': True,
+                    'ignore_node_mic_atten': True,
+                },
+                'label': ""
+            },
 
 
     'SDN-Test2': {
@@ -622,7 +663,7 @@ sdn_tests = {
         'label': "SDN Test 5"
     },
 
-    'SW-SDN (c=5) (no abs)': {
+    'SW-SDN (c=5), no loss': {
                 'enabled': RUN_SDN_Test5_noatt,
                 'info': "c5 noabs",
                 'calculator': 'sdn',

@@ -257,6 +257,13 @@ EXPERIMENT_MODELS = {
     },
 
     # --- Absorption sweep: MC 60 pairs, fixed geometry (mc60_geometry.json) ---
+    'mcfix_a0.05': {
+        'description': 'MC 60 pairs, fixed geometry, absorption 0.05',
+        'n_samples': 60, 'outliers_removed': 0,
+        'linear': {'intercept': -3.452931, 'coefficient': 17.902701, 'r2_score': 0.766369, 'mae': 0.433648},
+        'polynomial': {'intercept': -4.123560, 'coef_h': 21.619737, 'coef_h2': -5.024286, 'r2_score': 0.766641, 'mae': 0.430013},
+        'power': {'a': 33.949989, 'b': 2.455402, 'r2_score': 0.733711, 'mae': 0.487346},
+    },
     'mcfix_a0.1': {
         'description': 'MC 60 pairs, fixed geometry, absorption 0.1',
         'n_samples': 60, 'outliers_removed': 0,

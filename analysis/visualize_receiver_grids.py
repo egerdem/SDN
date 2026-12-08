@@ -460,13 +460,14 @@ if __name__ == "__main__":
         contour_filled = ax.tricontourf(triang, h_src_list, levels=20, cmap='RdYlGn_r', alpha=0.8)
         
         # Contour lines
-        contour_lines = ax.tricontour(triang, h_src_list, levels=10, colors='black', alpha=0.3, linewidths=0.5)
-        ax.clabel(contour_lines, inline=True, fontsize=8, fmt='%.2f')
+        contour_lines = ax.tricontour(triang, h_src_list, levels=10, colors='black', alpha=0.4, linewidths=0.3)
+        ax.clabel(contour_lines, inline=True, fontsize=12, fmt='%.2f')
         
         # Colorbar (with shrink to prevent overflow)
-        cbar = plt.colorbar(contour_filled, ax=ax, label='H_src / L_char (Normalized Harmonic Mean)', 
+        cbar = plt.colorbar(contour_filled, ax=ax, label=r'$H_{\mathrm{src}}$',
                            shrink=0.8, fraction=0.046, pad=0.04)
-        
+        cbar.ax.yaxis.label.set_size(18)
+        cbar.ax.tick_params(labelsize=10)
         # Draw room boundaries
         ax.plot([0, width, width, 0, 0], [0, 0, depth, depth, 0], 'k-', linewidth=2, label='Room Boundaries')
         
@@ -474,23 +475,22 @@ if __name__ == "__main__":
         if PLOT_SOURCE_LOCATIONS and len(source_positions) > 0:
             src_x = [s[0] for s in source_positions]
             src_y = [s[1] for s in source_positions]
-            ax.scatter(src_x, src_y, c='blue', s=100, marker='o', linewidths=2.5,
+            ax.scatter(src_x, src_y, c='blue', s=80, marker='o', linewidths=2.5,
                       label='Source Positions (Diagonal Grid)', zorder=5)
             
             # Add coordinate labels for each source
             for sx, sy, sz in source_positions:
-                ax.text(sx + 0.53, sy + 0.03, f'({sx:.1f},{sy:.1f},{sz:.1f})', 
-                       fontsize=8, ha='center', va='top', color='black')
+                ax.text(sx + 0.68, sy + 0.06, f'({sx:.1f},{sy:.1f},{sz:.1f})',
+                       fontsize=12, ha='center', va='top', color='black')
         
         # Labels and title
-        ax.set_xlabel('X Position (m)', fontsize=12)
-        ax.set_ylabel('Y Position (m)', fontsize=12)
+        ax.set_xlabel('X Position (m)', fontsize=14)
+        ax.set_ylabel('Y Position (m)', fontsize=14)
         # ax.set_title(f'Normalized H_src Contour Map - Room {room_name[0]}',
         #             fontsize=14, fontweight='bold') # Lower values = closer to walls = harder scenario
-        ax.legend(loc='upper center', bbox_to_anchor=(0.5, 0.95), ncol=2, fontsize=10)
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, 0.95), ncol=2, fontsize=12)
         ax.grid(True, alpha=0.2)
         ax.set_aspect('equal')
-        
         plt.tight_layout()
         
         # Save the figure

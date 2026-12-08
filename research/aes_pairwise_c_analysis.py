@@ -53,28 +53,28 @@ from research.data_config import DataConfig
 # config = DataConfig(mode="legacy")
 
 # Option 2: Experiment mode (uncomment to use)
-# config = DataConfig(
-#     mode="experiment",
-#     experiment_name="aes_fullgrid_perpair_srcgrid3x5_corner2.0_per_pair",
-    # experiment_name="aes_fullgrid_8src_diagonal",
-# )
+config = DataConfig(
+    mode="experiment",
+    # experiment_name="aes_fullgrid_perpair_srcgrid3x5_corner2.0_per_pair",
+    experiment_name="aes_fullgrid_8src_diagonal",
+)
 
 # Option 3: Legacy mode with custom file selection
-config = DataConfig(
-    mode="legacy",
-    legacy_files=[
-        "aes_FULLGRID_center_source.npz",
-        "aes_FULLGRID_top_middle_source.npz",
-        "aes_FULLGRID_upper_right_source.npz",
-        "aes_FULLGRID_lower_left_source.npz",
+# config = DataConfig(
+#     mode="legacy",
+#     legacy_files=[
+        # "aes_FULLGRID_center_source.npz",
+        # "aes_FULLGRID_top_middle_source.npz",
+        # "aes_FULLGRID_upper_right_source.npz",
+        # "aes_FULLGRID_lower_left_source.npz",
         # "aes_FULLGRID_corner_sourcev3.npz",
 
     # "journal_FULLGRID_center_source.npz",
     #     "journal_FULLGRID_top_middle_source.npz",
     #     "journal_FULLGRID_upper_right_source.npz",
     #     "journal_FULLGRID_lower_left_source.npz",
-    ]
-)
+    # ]
+# )
 
 # Get paths from config
 DATA_DIR = config.get_data_dir()
@@ -102,10 +102,14 @@ C_BOUNDS = DEFAULT_C_BOUNDS
 # NOTE: c_opt_pair column in CSV is filled when RUN_PAIRWISE_C_OPT=True.
 #       If you already have optimal_c values from monte_carlo_proximity.py results.json,
 #       use the populate_csv_from_json.py script to fill this column instead.
-RUN_PAIRWISE_C_OPT = True
+RUN_PAIRWISE_C_OPT = False
 
 # Outlier rejection (only used if RUN_PAIRWISE_C_OPT=True)
 OUTLIER_REJECTION = True
+
+# Receiver-side proximity metric: H_mic_norm, the mic analogue of H_src_norm.
+# Adds CSV columns + one extra figure; does not affect any existing output.
+PLOT_H_MIC = True
 
 
 # -----------------------------------------------------------------------------
@@ -256,6 +260,12 @@ def main() -> None:
             d_sm = _euclidean_distance(src_pos, rx_pos)
             d_sm_norm = float(d_sm / char_len)
 
+            # H_mic_norm: receiver-side analogue of H_src_norm (same normalisation)
+            mic_dists = wall_proximity.get_wall_distances(
+                rx_pos[0], rx_pos[1], rx_pos[2], w, d_room, h_room)
+            h_mic = wall_proximity.harmonic_mean(mic_dists)
+            h_mic_norm = float(h_mic / char_len)
+
             # RMSE at original SDN (already saved)
             rmse_orig = float(
                 an.compute_RMS(
@@ -303,6 +313,8 @@ def main() -> None:
                     "H_src_norm": h_src_norm,
                     "d_sm": d_sm,
                     "d_sm_norm": d_sm_norm,
+                    "H_mic": h_mic,
+                    "H_mic_norm": h_mic_norm,
                     "rmse_orig_c1": rmse_orig,
                     "c_opt_pair": c_opt,
                     "rmse_opt_pair": rmse_opt,
@@ -450,6 +462,62 @@ def main() -> None:
     a_r, b_r, g_r = np.linalg.lstsq(X_rmse, y_rmse_orig, rcond=None)[0]
     print("\n2D linear fit (descriptive): RMSE(c=1) ≈ a + b*H_src_norm + g*d_sm_norm")
     print(f"  a={a_r:.3f}, b={b_r:.3f}, g={g_r:.3f}")
+
+    # ------------------------------------------------------------------
+    # H_mic_norm: does receiver wall-proximity explain anything beyond H_src_norm?
+    # Mirrors the H_src diagnostics; purely additive to the outputs above.
+    # ------------------------------------------------------------------
+    if PLOT_H_MIC:
+        M = np.array([r["H_mic_norm"] for r in rows], dtype=float)
+        one = np.ones_like(M)
+
+        def _r2(X, y):
+            beta = np.linalg.lstsq(X, y, rcond=None)[0]
+            return 1.0 - np.sum((y - X @ beta) ** 2) / np.sum((y - y.mean()) ** 2)
+
+        def _partial(y, x, ctrl):
+            """corr(y, x) after removing the linear effect of ctrl from both."""
+            A = np.column_stack([np.ones_like(ctrl), ctrl])
+            ry = y - A @ np.linalg.lstsq(A, y, rcond=None)[0]
+            rx = x - A @ np.linalg.lstsq(A, x, rcond=None)[0]
+            return float(np.corrcoef(ry, rx)[0, 1])
+
+        targets = [("RMSE(c=1)", y_rmse_orig)]
+        c_opt_arr = np.array([r["c_opt_pair"] for r in rows], dtype=float)
+        if np.all(np.isfinite(c_opt_arr)):
+            targets.append(("c_opt_pair", c_opt_arr))
+
+        print("\n--- H_mic_norm diagnostics (receiver-side proximity) ---")
+        print(f"corr(H_src_norm, H_mic_norm) = {np.corrcoef(H, M)[0, 1]:+.3f}  "
+              f"(near 0 => independent, safe as an additive term)")
+        for name, y in targets:
+            r2_h = _r2(np.column_stack([one, H]), y)
+            r2_hm = _r2(np.column_stack([one, H, M]), y)
+            rho, pv = spearmanr(M, y)
+            print(f"{name:>12s}: Spearman(H_mic)={rho:+.3f} (p={pv:.1e}) | "
+                  f"R2 ~H={r2_h:.3f} -> ~H+H_mic={r2_hm:.3f} (dR2={r2_hm - r2_h:+.3f}) | "
+                  f"partial r(.,H_mic|H_src)={_partial(y, M, H):+.3f}")
+
+        fig6, axes6 = plt.subplots(1, len(targets), figsize=(8 * len(targets), 6),
+                                   constrained_layout=True, squeeze=False)
+        for ax, (name, y) in zip(axes6[0], targets):
+            sc = ax.scatter(M, y, c=H, cmap="viridis", alpha=0.85, edgecolors="none")
+            if len(M) >= 3:
+                p1, p0 = np.polyfit(M, y, 1)
+                xs = np.linspace(M.min(), M.max(), 100)
+                ax.plot(xs, p0 + p1 * xs, "k-", linewidth=2.0, alpha=0.85,
+                        label=f"fit slope={p1:+.3f}")
+                ax.legend(framealpha=0.9)
+            rho, pv = spearmanr(M, y)
+            ax.set_xlabel("H_mic_norm = harmonic-mean mic wall dist / V^(1/3)")
+            ax.set_ylabel(name)
+            ax.set_title(f"{name} vs H_mic_norm\nSpearman rho={rho:+.3f} (p={pv:.1e})")
+            ax.grid(True, alpha=0.3)
+            fig6.colorbar(sc, ax=ax, label="H_src_norm")
+
+        out6 = os.path.join(OUTPUT_DIR, "aes_fullgrid_vs_h_mic.png")
+        fig6.savefig(out6, dpi=150)
+        print(f"Saved: {out6}")
 
     print("\nDone.")
 

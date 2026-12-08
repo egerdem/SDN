@@ -24,8 +24,8 @@ project_root = os.path.dirname(script_dir)
 EXP_DIR = os.path.join(project_root, "results", "monte_carlo_experiments")
 
 # ===================================================================== CONFIG
-mc_files = ["mcfix_a0.1","mcfix_a0.2", "mcfix_a0.3", "mcfix_a0.4", "mcfix_a0.5", "mcfix_a0.6"]   # folders to overlay (add 0.1/0.2/0.5/0.6 when ready)
-MAIN_CONFIG = "mcfix_a0.4"                  # scatter + bold line from this folder
+mc_files = ["mcfix_a0.05", "mcfix_a0.1","mcfix_a0.2", "mcfix_a0.3", "mcfix_a0.4", "mcfix_a0.5", "mcfix_a0.6"]   # folders to overlay (add 0.1/0.2/0.5/0.6 when ready)
+MAIN_CONFIG = "mcfix_a0.2"                  # scatter + bold line from this folder
 MODEL = "linear"                            # "linear" | "polynomial" | "power"
 SAVE = True
 OUT = os.path.join(EXP_DIR, "absorption_fits_overlay.png")
@@ -40,21 +40,36 @@ def absorption_label(results, folder):
     return float(m.group(1)) if m else folder
 
 
+_HS = r"H_{\mathrm{src}}"   # paper notation; H_src is already V^(1/3)-normalised
+
+
 def fit_line(params, model, H, C):
-    """Return (predict_fn, r2, equation) from saved params, or fit on the fly."""
+    """Return (predict_fn, r2, equation, equation_mathtext) from saved params,
+    or fit on the fly. `eq` is plain text for the console table, `eq_tex` is
+    mathtext for the figure legend."""
     if params is not None and model in params.get("models", {}):
         m = params["models"][model]
         if model == "linear":
             fn = lambda h: m["intercept"] + m["coefficient"] * h
+            eq = f"c = {m['coefficient']:.2f} * H_src {m['intercept']:+.2f}"
+            eq_tex = rf"$c = {m['coefficient']:.2f}\,{_HS} {m['intercept']:+.2f}$"
         elif model == "polynomial":
             fn = lambda h: m["intercept"] + m["coef_h"] * h + m["coef_h2"] * h ** 2
+            eq = (f"c = {m['coef_h2']:.2f} * H_src^2 {m['coef_h']:+.2f} * H_src "
+                  f"{m['intercept']:+.2f}")
+            eq_tex = (rf"$c = {m['coef_h2']:.2f}\,{_HS}^2 {m['coef_h']:+.2f}\,{_HS} "
+                      rf"{m['intercept']:+.2f}$")
         else:
             fn = lambda h: m["a"] * h ** m["b"]
-        return fn, m["r2_score"], m["equation"]
+            eq = f"c = {m['a']:.2f} * H_src^{m['b']:.2f}"
+            eq_tex = rf"$c = {m['a']:.2f}\,{_HS}^{{{m['b']:.2f}}}$"
+        return fn, m["r2_score"], eq, eq_tex
     # fallback: on-the-fly linear fit
     s, i = np.polyfit(H, C, 1)
     r2 = 1 - np.sum((C - (s * H + i)) ** 2) / np.sum((C - C.mean()) ** 2)
-    return (lambda h: i + s * h), r2, f"C = {i:.2f} + {s:.2f} * H_src_norm"
+    return ((lambda h: i + s * h), r2,
+            f"c = {s:.2f} * H_src {i:+.2f}",
+            rf"$c = {s:.2f}\,{_HS} {i:+.2f}$")
 
 
 def load(folder):
@@ -66,9 +81,10 @@ def load(folder):
     C = np.array([r["optimal_c"] for r in results])
     RMSE = np.array([r["min_rmse"] for r in results])
     runs = {r["run_id"]: r["optimal_c"] for r in results}
-    fn, r2, eq = fit_line(params, MODEL, H, C)
+    fn, r2, eq, eq_tex = fit_line(params, MODEL, H, C)
     return {"alpha": absorption_label(results, folder), "H": H, "C": C, "RMSE": RMSE,
-            "runs": runs, "fn": fn, "r2": r2, "eq": eq, "n": len(results)}
+            "runs": runs, "fn": fn, "r2": r2, "eq": eq, "eq_tex": eq_tex,
+            "n": len(results)}
 
 loaded = {f: load(f) for f in mc_files}
 
@@ -97,10 +113,19 @@ if len(keys) >= 2:
     print(f"pooled (n={len(Hp)}): c~H R2={r2_h:.3f} | c~H+alpha R2={r2_ha:.3f} | dR2={r2_ha - r2_h:+.3f}")
 
 # --------------------------------------------------------------------- FIGURE
+# Sized for a single IEEE column (~3.45 in). Effective printed font size is
+# FS_* * (3.45 / FIGSIZE[0]); at 7.2 in wide the scale is ~0.48, so FS_LABEL=14
+# lands at ~6.7 pt and FS_LEG=11 at ~5.3 pt. Shrink FIGSIZE (or drop R² from the
+# legend) if the legend needs to clear 6 pt.
+FIGSIZE = (7.2, 5.4)
+FS_LABEL, FS_TICK, FS_LEG = 14, 12, 9
+
 main = loaded[MAIN_CONFIG]
-fig, ax = plt.subplots(figsize=(9, 7))
+fig, ax = plt.subplots(figsize=FIGSIZE)
 sc = ax.scatter(main["H"], main["C"], c=main["RMSE"], cmap="viridis", alpha=0.6, s=60)
-plt.colorbar(sc, ax=ax, label="Min RMSE")
+cb = plt.colorbar(sc, ax=ax, fraction=0.046, pad=0.02, aspect=35)
+cb.set_label("EDC-RMSE (dB)", fontsize=FS_LABEL)
+cb.ax.tick_params(labelsize=FS_TICK)
 
 Hr = np.linspace(main["H"].min(), main["H"].max(), 100)
 colors = plt.cm.plasma(np.linspace(0, 0.85, len(mc_files)))
@@ -111,16 +136,17 @@ for f, col in zip(mc_files, colors):
             color="red" if is_main else col,
             lw=3 if is_main else 1.8,
             ls="-" if is_main else "--",
-            label=f"α={d['alpha']}: c={d['eq'].split('=', 1)[1].strip()} (R²={d['r2']:.3f})")
+            label=f"α={d['alpha']:.2f}:  {d['eq_tex']}  (R²={d['r2']:.2f})")
 
-ax.set_xlabel("Normalized H_src (H_src / V^(1/3))", fontsize=11)
-ax.set_ylabel("Optimal c", fontsize=11)
-ax.set_title(f"c vs H_src across absorption ({MODEL} fits; scatter = α={main['alpha']})", fontsize=12)
+ax.set_xlabel(r"$H_{\mathrm{src}}$", fontsize=FS_LABEL)
+ax.set_ylabel(r"Optimal injection $c^{\star}$", fontsize=FS_LABEL)
+ax.tick_params(labelsize=FS_TICK)
 ax.grid(True, alpha=0.3)
-ax.legend(fontsize=8, loc="best")
+ax.legend(fontsize=FS_LEG, loc="best", handlelength=1.6,
+          borderpad=0.3, labelspacing=0.3)
 plt.tight_layout()
 
 if SAVE:
-    plt.savefig(OUT, dpi=150)
+    plt.savefig(OUT, dpi=300, bbox_inches="tight")
     print(f"\nSaved {OUT}")
 plt.show()

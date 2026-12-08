@@ -1,7 +1,14 @@
+import os
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib
 matplotlib.use('Qt5Agg')
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from analysis.plotting_utils import C_COLORS
+matplotlib.rcParams['pdf.fonttype'] = 42
+matplotlib.rcParams['ps.fonttype']  = 42
 
 def scat():
     K = 5
@@ -77,7 +84,7 @@ def simulate_mic_pressures_two_paths(c, num_iterations=10):
 
 SAVE_PLOT = True
 
-def main(c_values = [-5,-4,-3,-2,-1,0,1, 2, 3, 4, 5,6,7]):
+def main(c_values = [-5,-4,-3,-2,-1,0,1, 2, 3, 4, 5,6,7], label_fontsize=13.5, tick_fontsize=11):
 
     num_iterations = 3
     results_p1 = {}
@@ -92,15 +99,17 @@ def main(c_values = [-5,-4,-3,-2,-1,0,1, 2, 3, 4, 5,6,7]):
         print(f"  Path 2 (from 2-cn): {np.round(p2, 3)}")
 
     # Plotting
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8, 4.2))
-    iterations = np.arange(0, num_iterations + 1)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2))
+    iterations = np.arange(1, num_iterations + 2)
 
     # Plot Path 1
     for c in c_values:
-        ax1.plot(iterations, results_p1[c], marker='o', label=f'c={c}')
-    ax1.set_xlabel("Iteration")
-    ax1.set_ylabel("Mic Pressure (Dominant Path)")
+        ax1.plot(iterations, results_p1[c], marker='o',
+                 color=C_COLORS.get(c), label=f'c={c}') # '$c\\!=\\!{c}$' for latex
+    ax1.set_xlabel("Reflection Order",  fontsize=label_fontsize)
+    ax1.set_ylabel("Mic Pressure (Dominant Path)", fontsize=label_fontsize)
     ax1.set_xticks(iterations)
+    ax1.tick_params(axis='both', which='major', labelsize=tick_fontsize)
     ax1.set_ylim(-1.1, 1.1)
     ax1.set_yticks(np.arange(-1, 1.01, 0.2))
     ax1.grid(True, linestyle='--', alpha=0.7)
@@ -108,19 +117,25 @@ def main(c_values = [-5,-4,-3,-2,-1,0,1, 2, 3, 4, 5,6,7]):
 
     # Plot Path 2
     for c in c_values:
-        ax2.plot(iterations, results_p2[c], marker='s', label=f'c={c}')
-    ax2.set_xlabel("Iteration")
-    ax2.set_ylabel("Mic Pressure (Non-dominant path)")
+        ax2.plot(iterations, results_p2[c], marker='s',
+                 color=C_COLORS.get(c), label=f'c={c}')
+    ax2.set_xlabel("Reflection Order", fontsize=label_fontsize)
+    ax2.set_ylabel("Mic Pressure (Non-dominant path)", fontsize=label_fontsize)
     ax2.set_xticks(iterations)
+    ax2.set_ylim(-1.1, 1.1)
+    ax2.set_yticks(np.arange(-1, 1.01, 0.2))
+    ax2.tick_params(axis='both', which='major', labelsize=tick_fontsize)
+    # ax2.set_yticks(np.arange(-0.4, 1.01, 0.2))
     ax2.grid(True, linestyle='--', alpha=0.7)
     ax2.legend()
+
 
     # plt.suptitle("Simulated Mic Pressures Following Two Initial Paths")
     plt.tight_layout(rect=[0, 0.03, 1, 0.97])
 
     if SAVE_PLOT:
         c_str = "_".join(str(c) for c in c_values)
-        filepath = f"sim-mic-pressures-c_{c_str}.png"
+        filepath = f"sim-mic-pressures-c_{c_str}.pdf"
         fig.savefig(filepath, dpi=150, bbox_inches='tight')
         print(f"Saved: {filepath}")
 
@@ -137,7 +152,7 @@ if __name__ == '__main__':
     # print(s_jk)
     # print(np.linalg.det(s_jk))
     # print(np.linalg.det(s))
-    c_values = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
+    # c_values = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]
     c_values = [-3, -1, 1, 3, 5, 7]
 
     main(c_values)
@@ -167,8 +182,9 @@ if __name__ == '__main__':
     print("L2 Norm square of outputs:", np.round(norm_out_sq, 3))
     print("L2 Norm square of input incoming wave vector", np.round(norm_inj_sq, 3))
 
-    w = np.array([2.5,2.5,0,0,0])
-    # v = np.ones(5)
+    w = np.array([5,0,0,0,0])
+    v = np.ones(5)
+    m= np.array([3,0.5,0.5,0.5,0.5])
     S = scat()
     # w @ S @ v
     out = S @ w

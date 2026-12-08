@@ -291,11 +291,12 @@ def create_interactive_rir_plot(rirs_dict, Fs, put_rect=True):
 
     # Set up the main plot
     # ax.set_title('Room Impulse Response Comparison')
-    ax.set_xlabel('Time (s)')
-    ax.set_ylabel('Amplitude')
+    ax.set_xlabel('Time (s)', fontsize=14)
+    ax.set_ylabel('Amplitude', fontsize=14)
+    ax.tick_params(labelsize=14)
     ax.grid(True)
     
-    
+
     if put_rect:
         ax.set_xlim(left=0)  # Remove negative x-axis to save space
         ax.set_xlim(right=time_axis[-1])  # Set right limit to data end
@@ -325,11 +326,13 @@ def create_interactive_rir_plot(rirs_dict, Fs, put_rect=True):
             ))
         
         # Add legend for static plot
-        ax.legend()
-        
+        ax.legend(fontsize=13)
+        tick_fontsize = 13
+        ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
+
         # Save figure
         import os
-        filename = f'rir_noabs_v1.png'
+        filename = f'rir_noabs_v1.pdf'
         save_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)))
         os.makedirs(save_dir, exist_ok=True)
         save_path = os.path.join(save_dir, filename)
@@ -470,7 +473,14 @@ def create_interactive_edc_plot(rirs_dict, Fs):
 
 def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
                          focus_on_early=True, excluded_labels=None,
-                         output_path=None, reflection_times=None):
+                         output_path=None, reflection_times=None,
+                         legend_ncol=4, legend_fontsize=10, legend_y=-0.12,
+                         legend_columnspacing=3.0, legend_handlelength=1.6,
+                         legend_handletextpad=0.5,
+                         label_fontsize=14, tick_fontsize=13,
+                         inset_tick_fontsize=9,
+                         xlim=None, ylim=None,
+                         inset_xlim_override=None, inset_ylim_override=None):
     """Publication-quality EDC plot with inset, matching the paper_figures.py design.
 
     Accepts raw RIRs (no pre-computed npz needed). Uses PLOT_CONFIG for axis limits.
@@ -483,7 +493,7 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
     plot_config = PLOT_CONFIG.get(room_name, {}).get('edc', {})
 
     plt.style.use('seaborn-v0_8-paper')
-    fig, ax = plt.subplots(figsize=(7, 6))
+    fig, ax = plt.subplots(figsize=(7.5, 6))
 
     # Build ordered list following DISPLAY_NAME_MAP key order
     ordered_keys = [k for k in DISPLAY_NAME_MAP.keys()
@@ -513,9 +523,9 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
     if reflection_times:
         plot_reflection_vertical_lines(ax, reflection_times)
 
-    ax.set_xlabel("Time (s)", fontsize=10)
-    ax.set_ylabel("Energy (dB)", fontsize=10)
-    ax.tick_params(axis='both', which='major', labelsize=10)
+    ax.set_xlabel("Time (s)", fontsize=label_fontsize)
+    ax.set_ylabel("Energy (dB)", fontsize=label_fontsize)
+    ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
     ax.grid(True, linestyle='--', alpha=0.6, linewidth=0.5)
     ax.xaxis.set_major_formatter(FormatStrFormatter('%.2f'))
 
@@ -530,6 +540,16 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
         axins_xlim = plot_config.get('inset_xlim')
         axins_ylim = plot_config.get('inset_ylim')
 
+    # Explicit arguments win over PLOT_CONFIG
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if inset_xlim_override is not None:
+        axins_xlim = inset_xlim_override
+    if inset_ylim_override is not None:
+        axins_ylim = inset_ylim_override
+
     inset_rect = plot_config.get('inset_rect')
     if inset_rect and axins_xlim and axins_ylim:
         axins = ax.inset_axes(inset_rect)
@@ -543,8 +563,8 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
         axins.set_xlim(axins_xlim)
         axins.set_ylim(axins_ylim)
         axins.grid(True, linestyle='--', alpha=0.6, linewidth=0.5)
-        axins.tick_params(axis='x', labelsize=8)
-        axins.tick_params(axis='y', labelsize=8)
+        axins.tick_params(axis='x', labelsize=inset_tick_fontsize)
+        axins.tick_params(axis='y', labelsize=inset_tick_fontsize)
         if focus_on_early:
             axins.yaxis.set_major_locator(plt.MultipleLocator(20))
             axins.xaxis.set_major_formatter(FormatStrFormatter('%.1f'))
@@ -553,8 +573,16 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
             axins.xaxis.set_major_formatter(FormatStrFormatter('%.3f'))
             ax.indicate_inset_zoom(axins, edgecolor="black")
 
-    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12),
-              fancybox=True, shadow=True, ncol=4, fontsize=8.5)
+    leg = ax.legend(loc='upper left', bbox_to_anchor=(0.0, legend_y, 1.0, 0.0),
+              mode='expand', borderaxespad=0.,
+              fancybox=True, shadow=True, ncol=legend_ncol,
+              fontsize=legend_fontsize,
+              columnspacing=legend_columnspacing,
+              handlelength=legend_handlelength,
+              handletextpad=legend_handletextpad)
+    # leg.get_frame().set_linewidth(0.6)
+    # leg.get_frame().set_edgecolor('grey')
+
     fig.tight_layout(rect=[0, 0.01, 1, 1])
 
     if output_path:
@@ -566,7 +594,14 @@ def plot_edc_publication(rirs_dict, Fs, room_name='AES Room',
 
 def plot_ned_publication(rirs_dict, Fs, room_name='AES Room',
                          show_inset=True, excluded_labels=None,
-                         output_path=None, reflection_times=None):
+                         output_path=None, reflection_times=None,
+                         legend_ncol=4, legend_fontsize=10, legend_y=-0.12,
+                         legend_columnspacing=3.0, legend_handlelength=1.6,
+                         legend_handletextpad=0.5,
+                         label_fontsize=14, tick_fontsize=13,
+                         inset_tick_fontsize=13,
+                         xlim=None, ylim=None,
+                         inset_xlim_override=None, inset_ylim_override=None):
     """Publication-quality NED plot matching the paper_figures_ned.py design.
 
     Accepts raw RIRs. Uses PLOT_CONFIG for axis limits and DISPLAY_NAME_MAP for
@@ -581,7 +616,7 @@ def plot_ned_publication(rirs_dict, Fs, room_name='AES Room',
     plot_config = PLOT_CONFIG.get(room_name, {}).get('ned', {})
 
     plt.style.use('seaborn-v0_8-paper')
-    fig, ax = plt.subplots(figsize=(7, 6))
+    fig, ax = plt.subplots(figsize=(7.5, 6))
 
     # Follow DISPLAY_NAME_MAP key order, same as EDC plot
     ordered_keys = [k for k in DISPLAY_NAME_MAP.keys()
@@ -608,15 +643,21 @@ def plot_ned_publication(rirs_dict, Fs, room_name='AES Room',
                 color=get_color(dk, DISPLAY_NAME_MAP),
                 linewidth=1.5)
 
-    ax.set_xlabel('Time (s)', fontsize=10)
-    ax.set_ylabel('Normalized Echo Density', fontsize=10)
+    ax.set_xlabel('Time (s)', fontsize=label_fontsize)
+    ax.set_ylabel('Normalized Echo Density', fontsize=label_fontsize)
     ax.grid(True, which='both', linestyle='--', alpha=0.6, linewidth=0.5)
-    ax.tick_params(axis='both', which='major', labelsize=10)
+    ax.tick_params(axis='both', which='major', labelsize=tick_fontsize)
 
     if plot_config.get('main_xlim'):
         ax.set_xlim(plot_config['main_xlim'])
     if plot_config.get('main_ylim'):
         ax.set_ylim(plot_config['main_ylim'])
+
+    # Explicit arguments win over PLOT_CONFIG
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
 
     if reflection_times:
         plot_reflection_vertical_lines(ax, reflection_times)
@@ -630,15 +671,25 @@ def plot_ned_publication(rirs_dict, Fs, room_name='AES Room',
                        linestyle=get_linestyle(dk, DISPLAY_NAME_MAP),
                        color=get_color(dk, DISPLAY_NAME_MAP),
                        linewidth=1.5)
-        if plot_config.get('inset_xlim'):
+        if inset_xlim_override is not None:
+            axins.set_xlim(inset_xlim_override)
+        elif plot_config.get('inset_xlim'):
             axins.set_xlim(plot_config['inset_xlim'])
-        if plot_config.get('inset_ylim'):
+        if inset_ylim_override is not None:
+            axins.set_ylim(inset_ylim_override)
+        elif plot_config.get('inset_ylim'):
             axins.set_ylim(plot_config['inset_ylim'])
         axins.grid(True, linestyle='--', alpha=0.6, linewidth=0.5)
+        axins.tick_params(axis='both', labelsize=inset_tick_fontsize)
         ax.indicate_inset_zoom(axins, edgecolor="black")
 
-    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12),
-              fancybox=True, shadow=True, ncol=4, fontsize=8.5)
+    ax.legend(loc='upper left', bbox_to_anchor=(0.0, legend_y, 1.0, 0.0),
+              mode='expand', borderaxespad=0.0,
+              fancybox=True, shadow=True, ncol=legend_ncol,
+              fontsize=legend_fontsize,
+              columnspacing=legend_columnspacing,
+              handlelength=legend_handlelength,
+              handletextpad=legend_handletextpad)
     fig.tight_layout(rect=[0, 0.01, 1, 1])
 
     if output_path:

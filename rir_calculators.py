@@ -412,6 +412,12 @@ def calculate_sdn_rir_fast(room_parameters, test_name, room, duration, Fs, confi
             True,  # specular_mic_pickup must be True for mic-side
             round(source_weighting, 4),  # CRITICAL: Include source_weighting for mic-side!
         )
+
+        # The mic-side basis is built on top of the source injection, so a random
+        # dominant-direction map changes it. Appended ONLY when the flag is on, so
+        # existing (specular) mic cache entries keep their original keys.
+        if flags.get('specular_source_injection_random'):
+            cache_key = cache_key + ('randinj', flags.get('random_injection_seed'))
         
     else:
         # SOURCE-SIDE FAST MODE (original behavior)
@@ -444,6 +450,12 @@ def calculate_sdn_rir_fast(room_parameters, test_name, room, duration, Fs, confi
             specular_mic_pickup,  # Add mic pickup flag to cache key
             round(mic_weighting, 4) if mic_weighting is not None else None,  # Add mic weighting to cache key
         )
+
+        # Random dominant-target injection uses a different basis than specular selection.
+        # Appended ONLY when the flag is on, so keys for existing (specular) runs are
+        # byte-identical and previously cached basis functions remain valid.
+        if flags.get('specular_source_injection_random'):
+            cache_key = cache_key + ('randinj', flags.get('random_injection_seed'))
     
     # ========================================================================
     # MIC-SIDE FAST MODE
@@ -537,7 +549,7 @@ def calculate_sdn_rir_fast(room_parameters, test_name, room, duration, Fs, confi
         # --- VECTOR MODE (Optimisation Wall C) ---
         if is_vector_mode:
             if cache_key in _BASIS_CACHE:
-                print("  ✓ [FastSDN-Vector] Using Cached Basis Functions")
+                # print("  ✓ [FastSDN-Vector] Using Cached Basis Functions")
                 rir_base, rir_slopes = _BASIS_CACHE[cache_key]
             else:
                 print("  ⚙️  [FastSDN-Vector] Cache Miss - Pre-computing 7 Basis Functions...")

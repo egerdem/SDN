@@ -330,7 +330,7 @@ if __name__ == "__main__":
     else:
         receiver_positions = [(active_room['mic x'], active_room['mic y'], active_room['mic z'])]
         grid_tag = "single"
-        print(f"\Running in SINGLE-POSITION mode for room '{active_room['display_name']}'")
+        print(f"\nRunning in SINGLE-POSITION mode for room '{active_room['display_name']}'")
 
     if PROCESS_MULTIPLE_SOURCES:
         print("\n--- PROCESSING MULTIPLE SOURCES ---")
@@ -405,7 +405,7 @@ if __name__ == "__main__":
 
         # Try to identify source name from known sources
         src_name = "custom_source"
-        all_possible = generate_source_positions(active_room)
+        all_possible = generate_source_positions(active_room, "v3")
         for sx, sy, sz, sname in all_possible:
              if np.allclose([sx, sy, sz], source_position, atol=1e-3):
                  src_name = sname
